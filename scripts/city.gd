@@ -32,6 +32,10 @@ var _colliders: Array[Dictionary] = []   ## Les obstacles du sol : {node, half (
 var _window_mesh: QuadMesh
 var _window_mats: Array[StandardMaterial3D] = []
 var _wall_mats: Array[StandardMaterial3D] = []
+var _road_mat: ShaderMaterial          ## L'asphalte : son bruit défile avec la ville.
+var _scroll := 0.0                     ## Distance parcourue par le décor (pour l'asphalte).
+var _pool_mesh: QuadMesh               ## Flaque de lumière sous les lampadaires (partagée par tous).
+var _pool_mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -71,6 +75,8 @@ func set_side_view(on: bool) -> void:
 func _process(delta: float) -> void:
 	var span := NEAR_Z - FAR_Z
 	var step := GameConfig.SCROLL_SPEED * delta
+	_scroll += step
+	_road_mat.set_shader_parameter("scroll", _scroll)
 	for child in _scrolling.get_children():
 		var n := child as Node3D
 		n.position.z += step
@@ -99,18 +105,24 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.16, 0.18, 0.32)
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Étalonnage de nuit (GFX-01) : un peu plus de contraste, moins de saturation, pour que les façades se calment
+	# et que les vraies lumières (lampadaires, fenêtres) ressortent. Coût mesuré : aucun.
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 0.86
 	env.glow_enabled = true
-	env.glow_intensity = 1.0
-	env.glow_bloom = 0.08
+	env.glow_intensity = 1.1
+	env.glow_bloom = 0.10
 	# Brume de nuit : les esprits sortent du fond de l'avenue.
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.13, 0.08, 0.16)
+	env.fog_light_color = Color(0.17, 0.09, 0.19)
 	env.fog_density = 1.0
-	env.fog_depth_begin = 35.0
-	env.fog_depth_end = 290.0
+	env.fog_depth_begin = 18.0
+	env.fog_depth_end = 240.0
 	env.fog_depth_curve = 1.4
 	env.fog_sky_affect = 0.0
 	var world_env := WorldEnvironment.new()
@@ -126,19 +138,41 @@ func _build_environment() -> void:
 
 
 func _build_sky() -> void:
-	Fx.mesh(self, Fx.sphere(20.0, 32), Fx.mat(Color(0.95, 0.92, 0.8), 2.0, false, true), Vector3(90, 110, -480))
+	var moon_pos := Vector3(90, 110, -480)
+	# La lune : un disque clair avec quelques « mers » (shaders/sky_moon.gdshader), et un halo doux qui se tourne
+	# vers la caméra (shader des effets, additif, sans brouillard).
+	var moon_mat := ShaderMaterial.new()
+	moon_mat.shader = load("res://shaders/sky_moon.gdshader")
+	Fx.mesh(self, Fx.sphere(20.0, 32), moon_mat, moon_pos)
+	var halo := Fx.mesh(self, Effects.quad(), Effects.glow_material(Color(0.7, 0.8, 1.0), 0.8, 2.2, 0.0), moon_pos + Vector3(0, 0, 25))
+	halo.scale = Vector3.ONE * 260.0
 
+	# Dôme de lumière de la ville, derrière la ligne des toits : l'horizon se réchauffe.
+	var dome_mat := ShaderMaterial.new()
+	dome_mat.shader = load("res://shaders/sky_glow.gdshader")
+	var dome_mesh := QuadMesh.new()
+	dome_mesh.size = Vector2(1500, 150)
+	Fx.mesh(self, dome_mesh, dome_mat, Vector3(0, GameConfig.GROUND_Y + 75.0, -440))
+
+	# Les étoiles : 400 petites et 60 plus grosses, chacune d'une teinte (blanc, bleuté, chaud) et qui scintille.
+	var tints := [Color(0.9, 0.92, 1.0), Color(0.75, 0.85, 1.0), Color(1.0, 0.92, 0.78), Color(1.0, 0.97, 0.95)]
 	var stars := MultiMesh.new()
 	stars.transform_format = MultiMesh.TRANSFORM_3D
+	stars.use_colors = true
 	stars.mesh = Fx.sphere(0.5, 6)
-	stars.instance_count = 400
+	stars.instance_count = 460
 	for i in stars.instance_count:
-		var basis := Basis().scaled(Vector3.ONE * randf_range(0.5, 1.6))
+		var big := i >= 400
+		var basis := Basis().scaled(Vector3.ONE * (randf_range(1.8, 3.0) if big else randf_range(0.5, 1.6)))
 		var pos := Vector3(randf_range(-700, 700), randf_range(40, 500), randf_range(-560, -500))
 		stars.set_instance_transform(i, Transform3D(basis, pos))
+		var c: Color = tints.pick_random()
+		stars.set_instance_color(i, Color(c.r * randf_range(0.8, 1.0), c.g, c.b * randf_range(0.8, 1.0)))
 	var stars_node := MultiMeshInstance3D.new()
 	stars_node.multimesh = stars
-	stars_node.material_override = Fx.mat(Color(0.9, 0.92, 1.0), 3.0, false, true)
+	var stars_mat := ShaderMaterial.new()
+	stars_mat.shader = load("res://shaders/sky_stars.gdshader")
+	stars_node.material_override = stars_mat
 	add_child(stars_node)
 
 
@@ -152,7 +186,9 @@ func _build_ground() -> void:
 	Fx.mesh(self, laterite, Fx.mat(Color(0.32, 0.12, 0.05)), Vector3(0, y, -300))
 	var road := PlaneMesh.new()
 	road.size = Vector2(ROAD_HALF * 2.0, 900)
-	Fx.mesh(self, road, Fx.mat(Color(0.09, 0.09, 0.1)), Vector3(0, y + 0.01, -300))
+	_road_mat = ShaderMaterial.new()     # asphalte légèrement bleuté, au bruit doux qui défile (GFX-05)
+	_road_mat.shader = load("res://shaders/road_asphalt.gdshader")
+	Fx.mesh(self, road, _road_mat, Vector3(0, y + 0.01, -300))
 
 
 ## Ligne des toits au loin, immobile : donne l'horizon de la ville.
@@ -316,6 +352,8 @@ func _street_furniture(side: float) -> void:
 			item.add_child(light)
 			# Ampoule visible au bout du bras.
 			Fx.mesh(item, Fx.sphere(0.3, 10), Fx.mat(Color(1.0, 0.7, 0.35), 5.0), Vector3(-side * 1.6, LAMP_HEIGHT * 0.93, 0))
+			# Flaque de lumière et reflet allongé sur la chaussée, sous l'ampoule (GFX-05).
+			Fx.mesh(item, _pool(), _pool_material(), Vector3(-side * 1.6, 0.06, 1.0))
 		else:
 			item.position = Vector3(side * (ROAD_HALF + 3.2), GameConfig.GROUND_Y, z)
 			var path: String = NATURE_DIR + PALMS.pick_random() + ".fbx"
@@ -325,6 +363,24 @@ func _street_furniture(side: float) -> void:
 			_register(item, Vector2(0.4, 0.4), GameConfig.OBSTACLE_ZONE, "palmier")
 		lamp = not lamp
 		z += 12.0
+
+
+## Le quad d'une flaque de lumière (partagé) : 7 m en travers, 13 m le long de la route, posé à plat.
+func _pool() -> QuadMesh:
+	if _pool_mesh == null:
+		_pool_mesh = QuadMesh.new()
+		_pool_mesh.size = Vector2(7.0, 13.0)
+		_pool_mesh.orientation = PlaneMesh.FACE_Y
+	return _pool_mesh
+
+
+func _pool_material() -> ShaderMaterial:
+	if _pool_mat == null:
+		_pool_mat = ShaderMaterial.new()
+		_pool_mat.shader = load("res://shaders/street_pool.gdshader")
+		_pool_mat.set_shader_parameter("quad_size", Vector2(7.0, 13.0))
+		_pool_mat.set_shader_parameter("lamp_y", -1.0)
+	return _pool_mat
 
 
 func _road_markings() -> void:

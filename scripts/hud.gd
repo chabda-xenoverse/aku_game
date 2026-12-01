@@ -1,154 +1,113 @@
 class_name Hud
 extends CanvasLayer
-## Affichage : score, vies, jauge de charge, barre du boss, titres de niveau et messages.
+## Le HUD en jeu : score, vies, bonus, sort chargé, bouclier, barre du boss, titres de niveau et messages flottants.
+## Les menus et les écrans de titre / fin de partie sont dans scripts/menu.gd.
 
-var _score: Label
-var _lives: Label
-var _level: Label
-var _title: Label
-var _subtitle: Label
-var _message_box: Control
-var _charge: ProgressBar
-var _boss_bar: ProgressBar
-var _boss_name: Label
-var _level_timer := 0.0
-var _bonus_label: Label
-var _toast: Label
-var _toast_timer := 0.0
+# Les éléments du HUD de jeu, un fichier chacun (scripts/hud_*.gd) :
+var _score: HudScore             ## En haut à gauche : le score.
+var _lives: HudLives             ## Dessous : les vies, en petits chapeaux.
+var _bonuses: HudBonuses         ## Dessous : les bonus de puissance et leur niveau.
+var _orb: HudOrb                 ## En bas à gauche : l'orbe du sort chargé.
+var _shield: HudShield           ## En bas à droite : le bouclier (prêt / actif).
+var _boss: HudBoss               ## En haut au centre : la barre du boss.
+var _banner: HudBanner           ## En haut : les titres de niveau (sous la barre quand il y a un boss).
+var _toasts: HudToast            ## En bas au centre : les petits messages.
+var _boss_shown := false         ## La barre du boss est-elle affichée ? (le titre se place dessous, les messages se réduisent)
+var bonus_summary := ""          ## Le résumé des bonus en texte (voir set_bonuses), pour les tests.
 
 
 func _ready() -> void:
-	_score = _label(26)
-	_score.position = Vector2(24, 16)
-	_lives = _label(26)
-	_lives.position = Vector2(24, 50)
-	_bonus_label = _label(20)
-	_bonus_label.position = Vector2(24, 90)
-
-	_toast = _label(32)
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.anchor_right = 1.0
-	_toast.offset_top = 200
-	_toast.visible = false
-
-	_level = _label(34)
-	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_level.anchor_right = 1.0
-	_level.offset_top = 140
-	_level.visible = false
-
-	var charge_label := _label(18)
-	charge_label.text = "Charge"
-	charge_label.anchor_top = 1.0
-	charge_label.anchor_bottom = 1.0
-	charge_label.offset_left = 24
-	charge_label.offset_top = -70
-	_charge = _bar(Color(1.0, 0.35, 0.9))
-	_charge.anchor_top = 1.0
-	_charge.anchor_bottom = 1.0
-	_charge.offset_left = 24
-	_charge.offset_right = 264
-	_charge.offset_top = -42
-	_charge.offset_bottom = -24
-
-	_boss_bar = _bar(Color(0.3, 0.85, 1.0))
-	_boss_bar.anchor_left = 0.25
-	_boss_bar.anchor_right = 0.75
-	_boss_bar.offset_top = 22
-	_boss_bar.offset_bottom = 42
-	_boss_bar.visible = false
-	_boss_name = _label(20)
-	_boss_name.text = GameConfig.BOSS_NAME
-	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss_name.anchor_right = 1.0
-	_boss_name.offset_top = 46
-	_boss_name.visible = false
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
-	center.add_child(box)
-	_message_box = center
-	_title = _label(84, box)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
-	_subtitle = _label(24, box)
-	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build_widgets()
 
 
-func _process(delta: float) -> void:
-	if _toast_timer > 0.0:
-		_toast_timer -= delta
-		_toast.modulate.a = clampf(_toast_timer / 0.5, 0.0, 1.0)
-		_toast.visible = _toast_timer > 0.0
-	if _level_timer > 0.0:
-		_level_timer -= delta
-		_level.modulate.a = clampf(_level_timer, 0.0, 1.0)
-		_level.visible = _level_timer > 0.0
+## Bords de l'écran : tout le HUD reste dans les coins et en haut, jamais au milieu (le viseur doit rester libre).
+const MARGIN := 24.0
+const BANNER_TOP := 16.0         ## Le titre de niveau, quand il n'y a pas de boss.
+const BANNER_TOP_BOSS := 108.0   ## Sous la barre du boss (qui va de 16 à 100 px).
 
 
+## Pose les éléments du HUD de jeu, ancrés aux bords de la fenêtre (la taille de base est 1280 × 720,
+## le HUD s'adapte aux autres formats grâce aux ancres).
+func _build_widgets() -> void:
+	_score = HudScore.new()
+	_place(_score, Vector2(0.0, 0.0), Vector2(MARGIN, 16.0))
+	_lives = HudLives.new()
+	_place(_lives, Vector2(0.0, 0.0), Vector2(MARGIN, 88.0))
+	_bonuses = HudBonuses.new()
+	_place(_bonuses, Vector2(0.0, 0.0), Vector2(MARGIN, 144.0))
+	_orb = HudOrb.new()
+	_place(_orb, Vector2(0.0, 1.0), Vector2(MARGIN, -MARGIN))
+	_shield = HudShield.new()
+	_place(_shield, Vector2(1.0, 1.0), Vector2(-MARGIN, -MARGIN))
+	_boss = HudBoss.new()
+	_place(_boss, Vector2(0.5, 0.0), Vector2(0.0, 16.0))
+	_banner = HudBanner.new()
+	_place(_banner, Vector2(0.5, 0.0), Vector2(0.0, BANNER_TOP))
+	# Les messages sont en bas au centre : leur pile commence à 160 px du bas, au-dessus de l'orbe et du bouclier (HUD-02).
+	_toasts = HudToast.new()
+	_place(_toasts, Vector2(0.5, 1.0), Vector2(0.0, -60.0))
+
+
+## Ancre `c` au point `anchor` de la fenêtre (0 à 1 dans les deux sens), à `at` pixels de ce point.
+func _place(c: Control, anchor: Vector2, at: Vector2) -> void:
+	var s := c.custom_minimum_size
+	c.anchor_left = anchor.x
+	c.anchor_right = anchor.x
+	c.anchor_top = anchor.y
+	c.anchor_bottom = anchor.y
+	c.offset_left = at.x - s.x * anchor.x
+	c.offset_right = c.offset_left + s.x
+	c.offset_top = at.y - s.y * anchor.y
+	c.offset_bottom = c.offset_top + s.y
+	add_child(c)
+
+
+## À appeler à chaque image : score, vies, jauge du sort chargé (0 à 1) et boss (ou null).
 func update_stats(score: int, lives: int, charge_ratio: float, boss: Enemy) -> void:
-	_score.text = "Score  %06d" % score
-	_lives.text = "Vies  %d" % maxi(lives, 0)
-	_charge.value = charge_ratio * 100.0
+	_score.set_value(score)
+	_lives.set_lives(lives)
+	_orb.set_ratio(charge_ratio)
 	var has_boss := boss != null and is_instance_valid(boss)
-	_boss_bar.visible = has_boss
-	_boss_name.visible = has_boss
+	var boss_ratio := 1.0
 	if has_boss:
-		_boss_bar.value = 100.0 * boss.health / boss.max_health
+		boss_ratio = float(boss.health) / maxf(float(boss.max_health), 1.0)
+	_boss.update_boss(has_boss, boss_ratio)
+	if has_boss != _boss_shown:
+		_boss_shown = has_boss
+		var top := BANNER_TOP_BOSS if has_boss else BANNER_TOP
+		_banner.offset_top = top
+		_banner.offset_bottom = top + _banner.size.y
+		_toasts.max_entries = 1 if has_boss else HudToast.MAX_ENTRIES
 
 
-## Liste des bonus actifs, sous les vies.
+## Les niveaux des bonus de puissance (le dictionnaire `witch.power`) : icônes et pastilles sous les vies.
+func set_power(power: Dictionary) -> void:
+	_bonuses.set_power(power)
+
+
+## Le bouclier : `stored` s'il est en réserve, `time_left` secondes de protection restantes, `key_name` la touche.
+func set_shield(stored: bool, time_left: float, key_name: String) -> void:
+	_shield.set_shield(stored, time_left, key_name)
+
+
+## Les bonus actifs en texte (ancienne interface) : on le garde seulement dans `bonus_summary`,
+## l'écran utilise `set_power` et `set_shield`.
 func set_bonuses(text: String) -> void:
-	_bonus_label.text = text
+	bonus_summary = text
 
 
-## Petit message coloré quand on ramasse un bonus.
-func toast(text: String, color: Color) -> void:
-	_toast.text = text
-	_toast.add_theme_color_override("font_color", color.lightened(0.3))
-	_toast_timer = 1.6
-	_toast.modulate.a = 1.0
-	_toast.visible = true
+## Petit message quand on ramasse un bonus, atterrit, etc. `kind` : un genre de `Bonus.KINDS` pour afficher son icône.
+func toast(text: String, color: Color, kind := "") -> void:
+	_toasts.push(text, color, kind)
 
 
+## Titre de niveau (ou « Vue 2D »), en haut au centre.
 func flash(text: String) -> void:
-	_level.text = text
-	_level_timer = 3.5
-	_level.visible = true
+	_banner.show_text(text)
 
 
-func show_message(title: String, subtitle: String) -> void:
-	_title.text = title
-	_subtitle.text = subtitle
-	_message_box.visible = true
 
-
-func hide_message() -> void:
-	_message_box.visible = false
-
-
-func _label(size: int, parent: Node = self) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
-	l.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.1))
-	l.add_theme_constant_override("outline_size", 6)
-	parent.add_child(l)
-	return l
-
-
-func _bar(fill: Color) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.05, 0.03, 0.1, 0.7)
-	var fg := StyleBoxFlat.new()
-	fg.bg_color = fill
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fg)
-	add_child(bar)
-	return bar
+## Efface les titres et les messages en cours (les écrans de menu, le pré-chauffage).
+func clear_messages() -> void:
+	_banner.clear()
+	_toasts.clear()

@@ -8,6 +8,7 @@ extends Node3D
 signal fired(pos: Vector3, charged: bool)
 signal landed
 signal took_off
+signal shield_started
 
 enum Mode { FLYING, LANDING, RUNNING, TAKING_OFF }
 
@@ -21,11 +22,14 @@ var charge := 0.0
 ## Niveaux des bonus cumulables (0 = aucun, jusqu'à GameConfig.MAX_POWER).
 var power := {"force": 0, "boules": 0, "vitesse": 0, "cadence": 0}
 var shield := 0.0           ## Secondes de bouclier restantes.
+var shield_ready := false   ## Elle a ramassé un bouclier : elle l'active quand elle veut (touche E ou clic droit).
 
 var _cooldown := 0.0
 var _charging := false
 var _time := 0.0
 var _last_up_tap := -10.0  ## Moment du dernier appui sur la flèche du haut (double appui = décollage).
+var _mouse_up := false     ## À la souris : le curseur est-il au-dessus d'elle ? (pour sauter et s'envoler)
+var _up_since := 0.0       ## À la souris : depuis quand.
 var _tilt: Node3D          ## Roulis et tangage quand elle se déplace.
 var _body: Node3D          ## Le modèle en vol : elle assise sur son balai, avec son chat.
 var _runner: Node3D        ## Le modèle debout, pour la course.
@@ -34,6 +38,7 @@ var _jump_t := -1.0        ## Temps écoulé depuis le début du saut (négatif 
 var _hit_timer := 0.0      ## Temps restant de l'animation de choc.
 var _anim := ""            ## Animation en cours à pied.
 var _charge_orb: MeshInstance3D
+var _charge_glow: MeshInstance3D
 var _shield_mesh: MeshInstance3D
 
 const ANIM_RUN := "HumanArmature|Female_Run"
@@ -55,12 +60,22 @@ func _ready() -> void:
 	aura.position = Vector3(0, 1.0, 1.4)
 	_tilt.add_child(aura)
 
+	# Lumière de bord froide, devant elle et en haut : elle dessine les épaules et le chapeau par derrière (SOR-02).
+	var rim := OmniLight3D.new()
+	rim.light_color = Color(0.55, 0.65, 1.0)
+	rim.light_energy = 2.0
+	rim.omni_range = 5.0
+	rim.position = Vector3(0.0, 1.5, -1.5)
+	_tilt.add_child(rim)
+
 	# Boule d'énergie qui grossit devant elle pendant la charge (son point d'attache change à pied).
-	_charge_orb = Fx.mesh(_tilt, Fx.sphere(0.4), Fx.mat(Color(1.0, 0.35, 0.9), 5.0), Vector3(0, 0.2, -1.6))
+	_charge_orb = Fx.mesh(_tilt, Effects.ball(), Effects.bolt_material(
+			Color(1.0, 0.92, 1.0), Color(1.0, 0.3, 0.9), Color(0.4, 0.1, 0.8), 4.0, 0.0), Vector3(0, 0.2, -1.6))
 	_charge_orb.visible = false
+	_charge_glow = Effects.glow(_charge_orb, Vector3.ZERO, Color(1.0, 0.4, 0.95), 6.0, 2.2, 2.2, 0.5)
 
 	# Bulle du bouclier.
-	_shield_mesh = Fx.mesh(self, Fx.sphere(1.25, 20), Fx.mat(Color(0.45, 0.6, 1.0, 0.25), 2.0, true),
+	_shield_mesh = Fx.mesh(self, Fx.sphere(1.25, 24), Effects.shield_material(Color(0.45, 0.6, 1.0)),
 			Vector3(0, 0.1, 0))
 	_shield_mesh.visible = false
 
@@ -134,7 +149,10 @@ func _physics_process(delta: float) -> void:
 	if not controls_enabled:
 		return
 
-	var dir := Input.get_vector("move_left", "move_right", "move_down", "move_up")
+	if Input.is_action_just_pressed("shield"):
+		activate_shield()
+
+	var dir := steer()
 	var step := move_speed() * delta
 	match mode:
 		Mode.FLYING:
@@ -151,13 +169,7 @@ func _physics_process(delta: float) -> void:
 				if _jump_t >= GameConfig.JUMP_TIME:
 					_jump_t = -1.0
 			position.y = GameConfig.RUN_Y + jump_height()
-			# Flèche du haut : un appui fait sauter, un second appui rapide la fait s'envoler sur son balai.
-			if Input.is_action_just_pressed("move_up"):
-				if _time - _last_up_tap <= GameConfig.DOUBLE_TAP_TIME:
-					_set_mode(Mode.TAKING_OFF)
-				else:
-					start_jump()
-				_last_up_tap = _time
+			_ground_up(dir)
 		Mode.TAKING_OFF:
 			position.y = move_toward(position.y, GameConfig.TAKEOFF_Y, GameConfig.TAKEOFF_SPEED * delta)
 			if is_equal_approx(position.y, GameConfig.TAKEOFF_Y):
@@ -186,6 +198,57 @@ func _physics_process(delta: float) -> void:
 	_update_shooting(delta)
 
 
+## La direction voulue, de -1 à 1 sur chaque axe (x : droite, y : haut). Clavier et manette, ou la souris :
+## en mode souris la sorcière file vers le curseur (la manette reste prioritaire si on touche le stick).
+func steer() -> Vector2:
+	var pad := Input.get_vector("move_left", "move_right", "move_down", "move_up")
+	if not ControlScheme.is_mouse() or pad.length() > 0.2:
+		return pad
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or camera.is_position_behind(global_position):
+		return Vector2.ZERO
+	var to_cursor := get_viewport().get_mouse_position() - camera.unproject_position(global_position)
+	return mouse_steer(to_cursor, get_viewport().get_visible_rect().size.y)
+
+
+## Du curseur à la direction : plus le curseur est loin de la sorcière, plus elle va vite (1 au maximum).
+## `to_cursor` est en pixels, écran vers le bas ; le résultat a y vers le haut.
+static func mouse_steer(to_cursor: Vector2, screen_height: float) -> Vector2:
+	if to_cursor.length() < screen_height * GameConfig.MOUSE_DEADZONE:
+		return Vector2.ZERO
+	var v := (to_cursor / (screen_height * GameConfig.MOUSE_RAMP)).limit_length(1.0)
+	return Vector2(v.x, -v.y)
+
+
+## À pied, vers le haut. Clavier : un appui fait sauter, un second appui rapide la fait s'envoler sur son balai.
+## Souris : le curseur passe au-dessus d'elle = un saut ; le garder en haut = elle s'envole.
+func _ground_up(dir: Vector2) -> void:
+	if ControlScheme.is_mouse():
+		var up := dir.y > GameConfig.MOUSE_UP
+		if up and not _mouse_up:
+			start_jump()
+			_up_since = _time
+		elif up and _time - _up_since >= GameConfig.DOUBLE_TAP_TIME:
+			_set_mode(Mode.TAKING_OFF)
+		_mouse_up = up
+	elif Input.is_action_just_pressed("move_up"):
+		if _time - _last_up_tap <= GameConfig.DOUBLE_TAP_TIME:
+			_set_mode(Mode.TAKING_OFF)
+		else:
+			start_jump()
+		_last_up_tap = _time
+
+
+## Active le bouclier ramassé. Rien ne se passe si elle n'en a pas, ou si un bouclier est déjà actif.
+func activate_shield() -> bool:
+	if not shield_ready or shield > 0.0:
+		return false
+	shield_ready = false
+	shield = GameConfig.SHIELD_TIME
+	shield_started.emit()
+	return true
+
+
 func _update_shooting(delta: float) -> void:
 	_cooldown -= delta
 	if Input.is_action_just_pressed("shoot"):
@@ -204,7 +267,7 @@ func _update_shooting(delta: float) -> void:
 
 	var ratio := charge / GameConfig.CHARGE_TIME
 	_charge_orb.visible = ratio > 0.15
-	_charge_orb.scale = Vector3.ONE * (0.3 + ratio) * (1.0 + 0.1 * sin(_time * 30.0) * ratio)
+	_charge_orb.scale = Vector3.ONE * (0.3 + ratio) * 0.4 * (1.0 + 0.1 * sin(_time * 30.0) * ratio)
 
 
 ## Est-elle au sol (en train d'atterrir ou de courir) ?
@@ -228,6 +291,7 @@ func _set_mode(new_mode: Mode, announce := true) -> void:
 	# La boule de charge se tient au bout du balai en vol, dans la main à pied.
 	_charge_orb.position = Vector3(0.0, 0.3, -0.9) if grounded else Vector3(0.0, 0.2, -1.6)
 	_last_up_tap = -10.0
+	_mouse_up = false
 	_jump_t = -1.0
 	_anim = ""
 	if announce:
@@ -323,10 +387,13 @@ func total_power() -> int:
 	return total
 
 
-## Applique un bonus cumulable ou le bouclier. Renvoie false si le niveau est déjà au maximum.
+## Applique un bonus cumulable, ou met un bouclier en réserve (un seul à la fois ; il s'active avec
+## activate_shield). Renvoie false si le niveau est déjà au maximum, ou si elle a déjà un bouclier.
 func apply_bonus(kind: String) -> bool:
 	if kind == "bouclier":
-		shield = GameConfig.SHIELD_TIME
+		if shield_ready:
+			return false
+		shield_ready = true
 		return true
 	if not power.has(kind) or power[kind] >= GameConfig.MAX_POWER:
 		return false

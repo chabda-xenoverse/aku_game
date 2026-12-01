@@ -6,6 +6,21 @@ extends RefCounted
 ## Repère : la sorcière vole dans le plan z = 0, vers le fond (-Z).
 ## La caméra est derrière elle (z positif). Les esprits arrivent du fond.
 
+# Commandes à la souris : la sorcière file vers le curseur. Les distances sont en part de la hauteur de la fenêtre.
+const MOUSE_RAMP := 0.15                ## À cette distance du curseur (ou plus), elle va à pleine vitesse ; plus près, elle ralentit.
+const MOUSE_DEADZONE := 0.012           ## Tout près du curseur, elle ne bouge plus (pas de tremblement).
+const MOUSE_UP := 0.5                   ## À pied, curseur plus haut que ça (0 à 1, en « pleine vitesse ») : elle saute, et s'envole si on le garde.
+
+const END_LOCK_TIME := 1.5               ## Après un Game Over ou une victoire, Entrée ne rejoue qu'au bout de ce délai (elle peut servir à tirer).
+
+# Écran, choisi dans le menu du démarrage : (nom, taille de la fenêtre ; Vector2i.ZERO = plein écran).
+# Une fenêtre plus grande que l'écran est réduite pour tenir dedans.
+const SCREEN_MODES := [
+	{"name": "Grande fenêtre", "size": Vector2i(1800, 1200)},
+	{"name": "Plein écran", "size": Vector2i.ZERO},
+	{"name": "Mini fenêtre", "size": Vector2i(960, 540)},
+]
+
 # Caméra (derrière la sorcière, elle la suit en partie).
 const CAMERA_Z := 4.8
 const CAMERA_HEIGHT := 1.7
@@ -23,6 +38,11 @@ const SIDE_SPAWN_Z := -45.0                 ## Apparition juste hors écran, pou
 const SIDE_HOVER_Z := -11.0                 ## Les esprits "hover" s'arrêtent ici en vue de côté.
 const SIDE_BOSS_HOVER_Z := -12.0
 const VIEW_BLEND_SPEED := 2.5               ## Vitesse du changement de vue (1 / seconde).
+
+# Secousse de la caméra (explosions, coups reçus, sort chargé).
+const SHAKE_DECAY := 1.8                ## Force perdue par seconde (la secousse s'éteint en moins d'une seconde).
+const SHAKE_OFFSET := 0.45              ## Décalage maximum de la caméra, en mètres.
+const SHAKE_ROLL := 0.05                ## Roulis maximum, en radians.
 
 # Zone de vol de la sorcière, dans le plan z = 0.
 const PLAY_MIN := Vector2(-9.0, -4.0)

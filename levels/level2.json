@@ -1,5 +1,5 @@
 {
-    "name": "Niveau 2 — La nuit des esprits",
+    "name": "Niveau 2 — La nuit des spectres",
     "waves": [
         { "time": 2.0,  "type": "feu_follet",   "count": 5, "x": 0.0,  "y": 4.0, "pattern": "sine", "formation": "row" },
         { "time": 5.0,  "type": "feu_follet",   "count": 5, "x": 0.0,  "y": -1.0, "pattern": "sine", "formation": "row" },

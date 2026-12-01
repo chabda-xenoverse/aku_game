@@ -10,6 +10,8 @@ const WAX_SHADER := "res://shaders/wax.gdshader"
 const SCALE := 0.376           ## Le modèle fait 4,57 unités : à cette échelle, 1,72 m sans chapeau.
 const SKIN := Color(0.27, 0.15, 0.09)
 const HAIR := Color(0.04, 0.03, 0.03)
+const OUTLINE_SHADER := "res://shaders/outline.gdshader"
+const OUTLINE_COLOR := Color(1.0, 0.85, 0.55)   ## Contour chaud de la silhouette (SOR-02)
 const SEAT := 0.41             ## Hauteur du balai quand elle est assise dessus.
 const BROOM_Z := 0.2           ## Où le balai passe sous elle (assise, ses hanches sont 0,2 m derrière ses pieds).
 
@@ -27,6 +29,17 @@ static func wax(base: Color, a: Color, b: Color, c: Color, as_ribbon := false, w
 	return m
 
 
+## Le contour de la silhouette : un matériau à poser en `next_pass` (un seul exemplaire partagé par tout le monde).
+static var _outline: ShaderMaterial
+
+static func outline() -> ShaderMaterial:
+	if _outline == null:
+		_outline = ShaderMaterial.new()
+		_outline.shader = load(OUTLINE_SHADER)
+		_outline.set_shader_parameter("line_color", OUTLINE_COLOR)
+	return _outline
+
+
 ## La femme, face à -Z (elle avance vers le fond de l'avenue), avec son animation.
 ## Renvoie un nœud dont les métadonnées donnent "model", "skeleton" et "player".
 static func woman(animation: String, freeze_at := -1.0) -> Node3D:
@@ -35,10 +48,12 @@ static func woman(animation: String, freeze_at := -1.0) -> Node3D:
 	model.scale = Vector3.ONE * SCALE
 	model.rotation.y = PI
 	holder.add_child(model)
+	# Peau, cheveux et chaussures : contour clair (SOR-02) pour se détacher des façades sombres. L'albédo de la peau ne
+	# change pas (elle n'est pas éclaircie), seule sa brillance monte un peu (rugosité 0,55).
 	Models.paint(model, {
-		"Skin": SKIN,
-		"Hair": HAIR,
-		"Shoes": Color(0.10, 0.07, 0.05),
+		"Skin": {"color": SKIN, "roughness": 0.55, "next_pass": outline()},
+		"Hair": {"color": HAIR, "next_pass": outline()},
+		"Shoes": {"color": Color(0.10, 0.07, 0.05), "next_pass": outline()},
 		"Dress": wax(Color(0.04, 0.28, 0.38), Color(0.97, 0.55, 0.08), Color(0.99, 0.85, 0.25), Color(0.84, 0.10, 0.14)),
 	})
 	var player := Models.play(model, animation)
@@ -63,7 +78,8 @@ static func woman(animation: String, freeze_at := -1.0) -> Node3D:
 static func hat() -> Node3D:
 	var hat_root := Node3D.new()
 	hat_root.rotation_degrees = Vector3(-8, 0, 0)    # légèrement en arrière
-	var felt := Fx.mat(Color(0.07, 0.05, 0.14))
+	var felt := Fx.mat(Color(0.16, 0.12, 0.30))     # éclairci (il était 0.07, 0.05, 0.14, perdu dans la nuit), avec contour
+	felt.next_pass = outline()
 	var gold := Fx.mat(Color(0.95, 0.74, 0.18), 0.6)
 	Fx.mesh(hat_root, Fx.cylinder(0.32, 0.32, 0.018, 12), felt, Vector3(0, 0.11, 0.02))        # le large bord
 	Fx.mesh(hat_root, Fx.cylinder(0.075, 0.19, 0.36, 10), felt, Vector3(0, 0.30, 0.0))         # le cône

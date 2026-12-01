@@ -5,9 +5,11 @@ extends Node3D
 ## _check_collisions = CollisionSystem, Enemy.take_damage = HealthSystem.
 ## La caméra est derrière la sorcière ; les esprits arrivent du fond de l'avenue.
 
-enum State { TITLE, PLAYING, LEVEL_CLEAR, GAME_OVER, VICTORY }
+enum State { CONTROLS, SCREEN, TITLE, PLAYING, LEVEL_CLEAR, GAME_OVER, VICTORY }
 
 var state := State.TITLE
+var _choice := 0                ## Ligne choisie dans le menu en cours (commandes, puis taille de l'écran).
+var _end_lock := 0.0            ## Juste après un Game Over ou une victoire, Entrée ne rejoue pas encore (elle sert aussi à tirer).
 var score := 0
 var lives := GameConfig.PLAYER_LIVES
 var level_index := 0
@@ -19,13 +21,17 @@ var boss: Boss = null
 var witch: Witch
 var world: Node3D
 var hud: Hud
+var menu: Menu                  ## Les écrans de départ et de fin (commandes, taille de l'écran, titre, GAME OVER, VICTOIRE).
+var post_fx: PostFx             ## Post-traitement plein écran (vignette, aberration, bords rouges…), sous le HUD.
 var _camera: Camera3D
 var _city: City
 var _reticle: Node3D
+var _shadow: GroundShadow       ## La tache d'ombre de la sorcière sur la route.
 var _clear_timer := 0.0
 
 # Vue : 3D (caméra derrière la sorcière) ou 2D (de côté, façon R-Type), touche P.
 var side_view := false
+var _trauma := 0.0                ## Secousse de la caméra (0 à 1) : les explosions et les coups la font trembler.
 var _view_blend := 0.0          ## 0 = vue 3D, 1 = vue 2D, entre les deux pendant le changement.
 var _cam_behind := Vector3(0, GameConfig.CAMERA_HEIGHT, GameConfig.CAMERA_Z)
 
@@ -41,12 +47,20 @@ var _start_power := 0
 var _start_run := false
 var _no_fire := false           ## Le pilote automatique ne tire pas (pour regarder les esprits).
 var _drop_all := false          ## Chaque esprit vaincu lâche un bonus (pour tester).
+var _cli_quality := -1          ## --quality=1|2|3 : force la qualité (mesures et captures).
 var _auto_t := 0.0
 
 
 func _ready() -> void:
 	randomize()
-	_setup_inputs()
+	_read_cli()
+	if _autoplay:
+		Settings.use_defaults()     # les captures et mesures ne dépendent pas du fichier de réglages de la machine
+	else:
+		Settings.ensure_loaded()
+	if _cli_quality > 0:
+		Settings.quality = _cli_quality
+	ControlScheme.setup()
 
 	_camera = Camera3D.new()
 	_camera.fov = GameConfig.CAMERA_FOV
@@ -61,21 +75,36 @@ func _ready() -> void:
 	witch = Witch.new()
 	witch.position = GameConfig.PLAYER_START
 	witch.fired.connect(_on_witch_fired)
-	witch.landed.connect(func(): hud.toast("Elle court !  Flèche haut : sauter (voitures !)   Deux fois : s'envoler", Color(1.0, 0.8, 0.4)))
+	witch.landed.connect(func(): hud.toast(ControlScheme.short_jump_hint(), Color(1.0, 0.8, 0.4)))
 	witch.took_off.connect(func(): hud.toast("Envol !", Color(0.6, 0.85, 1.0)))
+	witch.shield_started.connect(func():
+		hud.toast("BOUCLIER !", Bonus.KINDS["bouclier"]["color"], "bouclier")
+		Effects.shockwave(world, witch.position, Bonus.KINDS["bouclier"]["color"], 7.0))
 	world.add_child(witch)
+	_shadow = GroundShadow.new().setup(witch)
+	world.add_child(_shadow)
 	_reticle = _make_reticle()
 	_reticle.visible = false
 	world.add_child(_reticle)
 
+	post_fx = PostFx.new()          # avant le HUD : couche 0, sous le HUD (1) et les menus (2)
+	add_child(post_fx)
 	hud = Hud.new()
 	add_child(hud)
-	hud.show_message("AKU", "La sorcière de Cotonou\n\n"
-			+ "Flèches : voler     Espace : lancer un sort\n"
-			+ "Maintenir Espace : sort chargé     P : vue 3D / 2D\n"
-			+ "Près du sol, elle atterrit et court : flèche haut pour sauter les voitures, deux fois pour s'envoler\n\nEntrée pour commencer")
+	menu = Menu.new()
+	add_child(menu)
 
-	_read_cli()
+	if _autoplay:   # le mode test ne passe pas par les menus du début
+		ControlScheme.chosen = true
+		ScreenMode.chosen = true
+	if not ControlScheme.chosen:
+		state = State.CONTROLS
+		_show_controls_menu()
+	elif not ScreenMode.chosen:
+		state = State.SCREEN
+		_show_screen_menu()
+	else:
+		_show_title()
 	for kind in witch.power:
 		witch.power[kind] = _start_power
 	if _start_run:
@@ -86,6 +115,7 @@ func _ready() -> void:
 	if _autoplay:
 		_start_game()
 		_take_screenshot()
+	Warmup.run(self, hud)       # pré-chauffage des shaders sous un rideau noir (TEC-01) : rien sans fenêtre
 
 
 func _process(delta: float) -> void:
@@ -94,13 +124,17 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_view"):
 		_set_side_view(not side_view)
 	match state:
+		State.CONTROLS, State.SCREEN:
+			_update_menu()
 		State.TITLE:
 			if Input.is_action_just_pressed("start"):
 				_start_game()
 		State.GAME_OVER, State.VICTORY:
-			if Input.is_action_just_pressed("start"):
+			_end_lock -= delta
+			if _end_lock <= 0.0 and Input.is_action_just_pressed("start"):
 				get_tree().reload_current_scene()
 				return   # la scène est remplacée : on ne touche plus à la caméra ni au HUD
+	_update_mouse_mode()
 	if boss != null and not is_instance_valid(boss):
 		boss = null
 	_follow_camera(delta)
@@ -108,6 +142,8 @@ func _process(delta: float) -> void:
 	_reticle.visible = witch.controls_enabled and not side_view
 	hud.update_stats(score, lives, witch.charge / GameConfig.CHARGE_TIME, boss)
 	hud.set_bonuses(_bonus_text())
+	hud.set_power(witch.power)
+	hud.set_shield(witch.shield_ready, witch.shield, ControlScheme.shield_key())
 
 
 func _physics_process(delta: float) -> void:
@@ -171,6 +207,22 @@ func _follow_camera(delta: float) -> void:
 	_camera.position = _cam_behind.lerp(GameConfig.SIDE_CAMERA, k)
 	_camera.fov = lerpf(GameConfig.CAMERA_FOV, GameConfig.SIDE_FOV, k)
 	_camera.look_at(look_behind.lerp(GameConfig.SIDE_LOOK, k), Vector3.UP)
+	_apply_shake(delta)
+
+
+## Fait trembler la caméra (0 à 1). Les secousses s'additionnent mais ne dépassent pas 1.
+func shake(amount: float) -> void:
+	_trauma = minf(_trauma + amount, 1.0)
+
+
+## La secousse décroît vite ; son effet grandit avec le carré de la force (les petits chocs restent discrets).
+func _apply_shake(delta: float) -> void:
+	_trauma = maxf(_trauma - GameConfig.SHAKE_DECAY * delta, 0.0)
+	var s := _trauma * _trauma
+	var t := Time.get_ticks_msec() / 1000.0
+	_camera.h_offset = sin(t * 47.0) * GameConfig.SHAKE_OFFSET * s
+	_camera.v_offset = sin(t * 59.0 + 1.7) * GameConfig.SHAKE_OFFSET * s
+	_camera.rotation.z += sin(t * 41.0 + 0.6) * GameConfig.SHAKE_ROLL * s
 
 
 ## Le viseur : deux anneaux devant la sorcière, toujours visibles.
@@ -186,11 +238,93 @@ func _make_reticle() -> Node3D:
 	return r
 
 
+# --- Écrans de départ : commandes, taille de l'écran, puis titre ----------------
+
+func _show_controls_menu() -> void:
+	hud.visible = false   # pendant les écrans du menu, le HUD de jeu (score, vies, jauges) est caché
+	var names: Array = []
+	var details: Array = []
+	for i in ControlScheme.SCHEMES.size():
+		names.append(ControlScheme.SCHEMES[i]["name"])
+		details.append(ControlScheme.summary(i))
+	menu.show_menu("AKU", "Choisis tes commandes\n(Haut / Bas pour choisir, Entrée pour valider)",
+			names, _choice, details)
+
+
+func _show_screen_menu() -> void:
+	hud.visible = false
+	var lines: Array = []
+	for i in GameConfig.SCREEN_MODES.size():
+		lines.append(ScreenMode.label(i))
+	menu.show_menu("AKU", "Choisis la taille de l'écran\n(Haut / Bas pour choisir, Entrée pour valider)",
+			lines, _choice)
+
+
+## Haut / bas change de ligne, Entrée valide.
+func _update_menu() -> void:
+	var count := ControlScheme.SCHEMES.size() if state == State.CONTROLS else GameConfig.SCREEN_MODES.size()
+	if Input.is_action_just_pressed("start"):
+		_confirm_menu()
+		return
+	if Input.is_action_just_pressed("menu_up"):
+		_choice = posmod(_choice - 1, count)
+	elif Input.is_action_just_pressed("menu_down"):
+		_choice = posmod(_choice + 1, count)
+	else:
+		return
+	if state == State.CONTROLS:
+		_show_controls_menu()
+	else:
+		_show_screen_menu()
+
+
+func _confirm_menu() -> void:
+	if state == State.CONTROLS:
+		ControlScheme.apply(_choice)
+		ControlScheme.chosen = true
+		_choice = 0
+		if ScreenMode.chosen:
+			state = State.TITLE
+			_show_title()
+		else:
+			state = State.SCREEN
+			_show_screen_menu()
+	else:
+		ScreenMode.apply(_choice)
+		ScreenMode.chosen = true
+		state = State.TITLE
+		_show_title()
+
+
+func _show_title() -> void:
+	hud.visible = false
+	menu.show_title("La sorcière de Cotonou, un conte de nuit", ControlScheme.title_help(), "Entrée pour commencer")
+
+
+func _show_game_over(cause: String) -> void:
+	hud.visible = false
+	menu.show_game_over(cause, score, GameConfig.END_LOCK_TIME)
+
+
+func _show_victory() -> void:
+	hud.visible = false
+	menu.show_victory(score, GameConfig.END_LOCK_TIME)
+
+
+## À la souris, le curseur reste dans la fenêtre pendant la partie (sinon un clic partirait ailleurs).
+func _update_mouse_mode() -> void:
+	var playing := state == State.PLAYING or state == State.LEVEL_CLEAR
+	var wanted := Input.MOUSE_MODE_CONFINED if playing and ControlScheme.is_mouse() else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != wanted:
+		Input.mouse_mode = wanted
+
+
 # --- Niveaux (comme LevelSystem / LevelLoader) -------------------------------
 
 func _start_game() -> void:
 	witch.controls_enabled = true
-	hud.hide_message()
+	menu.hide_message()
+	hud.visible = true
 	_load_level(_start_level)
 	level_time = _start_time
 	while next_wave < waves.size() and float(waves[next_wave]["time"]) < _start_time:
@@ -225,8 +359,9 @@ func _run_level(delta: float) -> void:
 			hud.flash("Niveau terminé !")
 		else:
 			state = State.VICTORY
+			_end_lock = GameConfig.END_LOCK_TIME
 			witch.controls_enabled = false
-			hud.show_message("VICTOIRE", "Les esprits ont quitté Cotonou.\nScore : %d\n\nEntrée pour rejouer" % score)
+			_show_victory()
 
 
 ## Une vague : "column" = les esprits arrivent l'un derrière l'autre,
@@ -243,7 +378,7 @@ func _spawn_wave(wave: Dictionary) -> void:
 		boss.health = int(boss.health * (1.0 + GameConfig.BOSS_POWER_SCALE * witch.total_power()))
 		boss.max_health = boss.health
 		world.add_child(boss)
-		hud.flash(GameConfig.BOSS_NAME)
+		hud.flash("Un grand spectre approche !")   # le nom du boss est déjà sur sa barre de vie
 		return
 	var pattern := str(wave.get("pattern", "linear"))
 	var count := int(wave.get("count", 1))
@@ -276,6 +411,7 @@ func _check_collisions() -> void:
 				continue
 			if _segment_hits(_flat(shot.previous), _flat(shot.position), _flat(enemy.position), shot.radius + enemy.radius):
 				shot.hit[id] = true
+				_spell_impact(shot, enemy)
 				if enemy.take_damage(shot.damage):
 					_kill_enemy(enemy)
 				if not shot.piercing:
@@ -348,7 +484,7 @@ func _cancel_shots() -> void:
 			var after := _flat(mine.position) - _flat(theirs.position)
 			var reach := mine.radius + theirs.radius + GameConfig.SHOT_CANCEL_MARGIN
 			if _segment_hits(before, after, Vector3.ZERO, reach):
-				_burst(theirs.position, Color(1.0, 0.6, 0.9), 1.6)
+				Effects.clash(world, theirs.position, Color(1.0, 0.6, 0.9))
 				theirs.queue_free()
 				if not mine.piercing:
 					mine.queue_free()
@@ -365,19 +501,30 @@ func _segment_hits(a: Vector3, b: Vector3, c: Vector3, r: float) -> bool:
 
 func _kill_enemy(enemy: Enemy) -> void:
 	score += enemy.score
-	_burst(enemy.position, enemy.color, enemy.radius * 2.5)
-	if enemy == boss:
+	var was_boss := enemy == boss
+	if was_boss:
 		boss = null
-		for i in 8:
-			var offset := Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-3, 3))
-			_burst(enemy.position + offset, enemy.color, 10.0)
+		Effects.boss_death(world, enemy.position, enemy.color, shake)
 		for shot in get_tree().get_nodes_in_group("enemy_shots"):
 			shot.queue_free()
-	elif _drop_all or randf() < enemy.drop_chance:
-		var bonus := Bonus.new()
-		bonus.setup(Bonus.random_kind(), enemy.position)
-		world.add_child(bonus)
+	else:
+		Effects.explosion(world, enemy.position, enemy.color, enemy.radius * 2.5)
+		shake(0.06 + enemy.radius * 0.07)
+		if _drop_all or randf() < enemy.drop_chance:
+			var bonus := Bonus.new()
+			bonus.setup(Bonus.random_kind(), enemy.position)
+			world.add_child(bonus)
 	enemy.queue_free()
+
+
+## Un sort touche un esprit : éclat, étincelles renvoyées vers la caméra. Un sort chargé fait un gros impact.
+func _spell_impact(shot: Shot, enemy: Enemy) -> void:
+	var toward_shot := (shot.previous - enemy.position).normalized()
+	var point := enemy.position + toward_shot * enemy.radius * 0.85
+	var back := (shot.previous - shot.position).normalized()
+	Effects.impact(world, point, shot.color, back if back != Vector3.ZERO else Vector3.BACK, shot.piercing)
+	if shot.piercing:
+		shake(0.1)
 
 
 # --- Bonus ------------------------------------------------------------------------
@@ -410,16 +557,19 @@ func _collect(bonus: Bonus) -> void:
 				score += 500
 				text = "VIE MAX  +500"
 		"bouclier":
-			witch.apply_bonus("bouclier")
-			text = "BOUCLIER"
+			if witch.apply_bonus("bouclier"):
+				text = "BOUCLIER  (%s pour l'activer)" % ControlScheme.shield_key()
+			else:
+				score += 200
+				text = "BOUCLIER DÉJÀ PRÊT  +200"
 		_:
 			if witch.apply_bonus(bonus.kind):
 				text = "%s +%d" % [text, witch.power[bonus.kind]]
 			else:
 				score += 200
 				text = "%s MAX  +200" % text
-	_burst(bonus.position, info["color"], 2.5)
-	hud.toast(text, info["color"])
+	Effects.pickup(world, bonus.position, info["color"])
+	hud.toast(text, info["color"], bonus.kind)
 	bonus.queue_free()
 
 
@@ -431,33 +581,35 @@ func _bonus_text() -> String:
 			parts.append("%s +%d" % [str(Bonus.KINDS[kind]["label"]).capitalize(), witch.power[kind]])
 	if witch.shield > 0.0:
 		parts.append("Bouclier %d s" % ceili(witch.shield))
+	if witch.shield_ready:
+		parts.append("Bouclier prêt : %s" % ControlScheme.shield_key())
 	return "   ".join(parts)
 
 
-func _hurt_player(cause := "Les esprits ont eu raison de toi…") -> void:
+func _hurt_player(cause := "Les spectres ont eu raison de toi…") -> void:
 	if _autoplay:
 		return
 	lives -= 1
-	_burst(witch.position, Color(1.0, 0.5, 0.2), 3.0)
+	Effects.explosion(world, witch.position, Color(1.0, 0.5, 0.2), 3.0)
+	shake(0.55)
 	if lives <= 0:
 		state = State.GAME_OVER
+		_end_lock = GameConfig.END_LOCK_TIME
 		witch.controls_enabled = false
 		witch.visible = false
-		hud.show_message("GAME OVER", "%s\nScore : %d\n\nEntrée pour rejouer" % [cause, score])
+		_show_game_over(cause)
 	else:
 		witch.hurt()
-
-
-func _burst(pos: Vector3, color: Color, size: float) -> void:
-	world.add_child(Burst.make(pos, color, size))
 
 
 # --- Tirs ---------------------------------------------------------------------
 
 func _on_witch_fired(pos: Vector3, charged: bool) -> void:
 	if charged:
+		Effects.muzzle(world, pos, Color(1.0, 0.35, 0.9), true)
+		shake(0.22)
 		var big := Shot.make(pos, Vector3(0, 0, -GameConfig.CHARGED_SHOT_SPEED), Color(1.0, 0.35, 0.9),
-				GameConfig.CHARGED_SHOT_RADIUS, "player_shots")
+				GameConfig.CHARGED_SHOT_RADIUS, "player_shots", "arcane")
 		big.damage = GameConfig.CHARGED_SHOT_DAMAGE + 2 * witch.power["force"]
 		big.piercing = true
 		world.add_child(big)
@@ -465,6 +617,7 @@ func _on_witch_fired(pos: Vector3, charged: bool) -> void:
 
 	# Le bonus Boules ajoute des boules de feu en éventail. On l'ouvre dans le sens visible :
 	# à l'horizontale en vue 3D (derrière la sorcière), à la verticale en vue 2D (de côté).
+	Effects.muzzle(world, pos, Color(1.0, 0.65, 0.25))
 	var count := witch.shot_count()
 	var fan_axis := Vector3.RIGHT if side_view else Vector3.UP
 	var lateral := Vector3.UP if side_view else Vector3.RIGHT
@@ -472,9 +625,8 @@ func _on_witch_fired(pos: Vector3, charged: bool) -> void:
 		var k := i - (count - 1) / 2.0
 		var dir := Vector3(0, 0, -1).rotated(fan_axis, k * GameConfig.SHOT_SPREAD_ANGLE)
 		var shot := Shot.make(pos + lateral * k * GameConfig.SHOT_SPREAD_OFFSET, dir * GameConfig.SHOT_SPEED,
-				Color(1.0, 0.8, 0.3), GameConfig.SHOT_RADIUS, "player_shots")
+				Color(1.0, 0.7, 0.25), GameConfig.SHOT_RADIUS, "player_shots", "fire", absf(k) < 0.6)
 		shot.damage = witch.damage()
-		shot.basis = Basis.looking_at(dir, Vector3.UP).scaled_local(Vector3(1.0, 1.0, 3.0))
 		world.add_child(shot)
 
 
@@ -512,40 +664,7 @@ func enemy_ring(from: Vector3, n: int) -> void:
 
 func _enemy_shot(from: Vector3, dir: Vector3) -> void:
 	world.add_child(Shot.make(from, dir * GameConfig.ENEMY_SHOT_SPEED, Color(0.75, 0.35, 1.0),
-			GameConfig.ENEMY_SHOT_RADIUS, "enemy_shots"))
-
-
-# --- Contrôles ----------------------------------------------------------------
-
-func _setup_inputs() -> void:
-	# Déplacement : flèches du clavier (ou stick gauche de la manette).
-	_bind("move_up", [KEY_UP], JOY_AXIS_LEFT_Y, -1.0)
-	_bind("move_down", [KEY_DOWN], JOY_AXIS_LEFT_Y, 1.0)
-	_bind("move_left", [KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
-	_bind("move_right", [KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
-	_bind("shoot", [KEY_SPACE, KEY_J], -1, 0.0, JOY_BUTTON_A)
-	_bind("start", [KEY_ENTER, KEY_KP_ENTER], -1, 0.0, JOY_BUTTON_START)
-	_bind("quit", [KEY_ESCAPE])
-	_bind("toggle_view", [KEY_P])
-
-
-func _bind(action: String, keys: Array, axis := -1, axis_value := 0.0, button := -1) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action, 0.3)
-	for key in keys:
-		var ev := InputEventKey.new()
-		ev.physical_keycode = key
-		InputMap.action_add_event(action, ev)
-	if axis >= 0:
-		var motion := InputEventJoypadMotion.new()
-		motion.axis = axis
-		motion.axis_value = axis_value
-		InputMap.action_add_event(action, motion)
-	if button >= 0:
-		var pad := InputEventJoypadButton.new()
-		pad.button_index = button
-		InputMap.action_add_event(action, pad)
+			GameConfig.ENEMY_SHOT_RADIUS, "enemy_shots", "curse"))
 
 
 # --- Mode test ------------------------------------------------------------------
@@ -574,6 +693,8 @@ func _read_cli() -> void:
 			_start_time = float(value)
 		elif arg.begins_with("--delay="):
 			_shot_delay = float(value)
+		elif arg.begins_with("--quality="):
+			_cli_quality = clampi(int(value), Settings.QUALITY_LOW, Settings.QUALITY_HIGH)
 
 
 func _autoplay_step(delta: float) -> void:

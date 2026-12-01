@@ -9,10 +9,15 @@ const GHOST_SHADER := "res://shaders/ghost.gdshader"
 const CITY_SHADER := "res://shaders/city_night.gdshader"
 
 static var _cache := {}   ## Matériaux retouchés, partagés entre toutes les instances.
+static var _scenes := {}  ## Les scènes déjà chargées (chemin -> PackedScene), gardées pour toute la partie.
 
 
+## Charge un modèle et en fait une instance neuve. La scène est gardée en mémoire : sinon Godot la libère dès que plus
+## aucune instance n'existe et la relit sur le disque à la prochaine apparition (gros modèles : 60 ms de saccade, TEC-01).
 static func load_scene(path: String) -> Node3D:
-	var packed: PackedScene = load(path)
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	var packed: PackedScene = _scenes[path]
 	return packed.instantiate() as Node3D
 
 
@@ -61,7 +66,9 @@ static func hide(node: Node, node_name: String) -> void:
 
 
 ## Change des matériaux du modèle d'après leur nom (ex. "Skin", "Dress"). Chaque valeur est une couleur
-## (le matériau d'origine est copié avec cette couleur) ou un matériau complet qui le remplace.
+## (le matériau d'origine est copié avec cette couleur), un matériau complet qui le remplace, ou un dictionnaire
+## (le matériau d'origine est copié puis retouché) avec les clés facultatives "color", "roughness" et "next_pass"
+## (une passe de plus, par exemple un contour).
 static func paint(node: Node, overrides: Dictionary) -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -76,6 +83,15 @@ static func paint(node: Node, overrides: Dictionary) -> void:
 				m.set_surface_override_material(s, copy)
 			elif value is Material:
 				m.set_surface_override_material(s, value)
+			elif value is Dictionary:
+				var copy := base.duplicate() as StandardMaterial3D
+				if value.has("color"):
+					copy.albedo_color = value["color"]
+				if value.has("roughness"):
+					copy.roughness = value["roughness"]
+				if value.has("next_pass"):
+					copy.next_pass = value["next_pass"]
+				m.set_surface_override_material(s, copy)
 
 
 ## Remplace la texture de tous les matériaux du modèle par une autre (ex. une palette recolorée).
@@ -98,7 +114,9 @@ static func retexture(node: Node, texture_path: String) -> void:
 ## Donne au modèle une lueur d'esprit : sa texture d'origine, teintée et éclairée de l'intérieur.
 ## Renvoie les matériaux, pour pouvoir faire varier la lueur (paramètre "glow").
 ## (Un shader à nous : l'émission par texture d'un StandardMaterial3D éclairait tout en blanc ici.)
-static func ghostify(node: Node, color: Color, glow: float) -> Array[ShaderMaterial]:
+## `unique` : chaque appel crée ses propres matériaux (au lieu de les partager), pour qu'un seul esprit
+## puisse s'illuminer quand il est touché.
+static func ghostify(node: Node, color: Color, glow: float, unique := false) -> Array[ShaderMaterial]:
 	var materials: Array[ShaderMaterial] = []
 	var shader: Shader = load(GHOST_SHADER)
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
@@ -108,12 +126,16 @@ static func ghostify(node: Node, color: Color, glow: float) -> Array[ShaderMater
 			if base == null:
 				continue
 			var key := [base, color, glow]
-			if not _cache.has(key):
+			if unique or not _cache.has(key):
 				var material := ShaderMaterial.new()
 				material.shader = shader
 				material.set_shader_parameter("albedo_tex", base.albedo_texture)
 				material.set_shader_parameter("tint", color)
 				material.set_shader_parameter("glow", glow)
+				if unique:
+					m.set_surface_override_material(s, material)
+					materials.append(material)
+					continue
 				_cache[key] = material
 			m.set_surface_override_material(s, _cache[key])
 			materials.append(_cache[key])

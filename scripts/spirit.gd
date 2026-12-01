@@ -19,6 +19,9 @@ var _fire_timer := 0.0
 var _phase := 0.0
 var _pulse := 0.0
 var _core: Node3D          ## Le modèle, qui pulse un peu
+var _glow: Array[ShaderMaterial] = []   ## Ses matériaux : la lueur s'emballe quand il est touché
+var _base_glow := 0.6
+var _flash := 0.0
 
 
 func setup(p_kind: String, p_pattern: String, p_origin: Vector3, p_game) -> void:
@@ -57,12 +60,14 @@ func _build() -> void:
 	if kind == "esprit_rouge":
 		model = Models.load_scene(WARRIOR)
 		model.scale = Vector3.ONE * 1.2
-		Models.ghostify(model, color, 0.6)
+		_base_glow = 0.6
+		_glow = Models.ghostify(model, color, _base_glow, true)
 		Models.play(model, "Idle_Combat" if pattern == "hover" else "Running_A", true, randf_range(0.9, 1.15))
 	else:
 		model = Models.load_scene(SKULL)
 		model.scale = Vector3.ONE * 2.2
-		Models.ghostify(model, color, 0.9)
+		_base_glow = 0.9
+		_glow = Models.ghostify(model, color, _base_glow, true)
 	# Les modèles ont leurs pieds à l'origine : on les centre sur la position de l'esprit.
 	var box := Models.bounds(model)
 	model.position = -(box.position + box.size / 2.0) * model.scale
@@ -73,6 +78,10 @@ func _physics_process(delta: float) -> void:
 	_elapsed += delta
 	position = Patterns.compute(pattern, origin, _elapsed, speed)
 	_pulse = maxf(_pulse - delta * 4.0, 0.0)
+	if _flash > 0.0:
+		_flash = maxf(_flash - delta * 6.0, 0.0)
+		for m in _glow:
+			m.set_shader_parameter("glow", _base_glow + _flash * 3.0)
 	_core.scale = Vector3.ONE * (1.0 + 0.05 * sin(_elapsed * 6.0 + _phase) + _pulse * 0.25)
 
 	_fire_timer -= delta
@@ -87,3 +96,4 @@ func _physics_process(delta: float) -> void:
 
 func _on_damaged() -> void:
 	_pulse = 1.0
+	_flash = 1.0
