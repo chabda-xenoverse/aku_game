@@ -53,7 +53,7 @@ func _physics_process(delta: float) -> void:
 	_beam_timer -= delta
 	if _beam_timer <= 0.0:
 		_beam_timer = BEAM_TICK
-		var dir := Vector3(sin(_beam_angle), cos(_beam_angle) * 0.6, -1.0)
+		var dir := Vector3(sin(_beam_angle), cos(_beam_angle) * 0.6, 1.0)
 		game.enemy_beam(position, dir)
 
 
