@@ -20,6 +20,24 @@ var _glow: Array[ShaderMaterial] = []   ## Matériaux du modèle, dont la lueur 
 var _orbs: Node3D
 var _ring: MeshInstance3D
 
+# Esquive (CONT-04) : le boss peut s'écarter d'un sort en approche. Son « potentiel » (probabilité, réaction,
+# cadence) augmente à chaque niveau, comme sa vie (voir setup()).
+var dodge_chance := 0.0
+var dodge_cooldown := 2.6
+var _dodge_window := 0.3         ## Combien de temps à l'avance il « voit » un sort venir, en secondes.
+var _dodge_cd := 1.0
+var _dodge_timer := 0.0
+var _dodge_target := Vector2.ZERO
+var _dodge_offset := Vector2.ZERO
+
+# Bouclier générique (CONT-04) : des passages d'invulnérabilité, de plus en plus fréquents et longs à chaque
+# niveau. Les sous-classes avec leur propre bouclier (la garde d'Abomey) redéfinissent _has_own_shield().
+var shield_cooldown := 7.0
+var shield_duration := 0.8
+var _shield_active := false
+var _shield_timer := 4.0
+var _shield_mesh: MeshInstance3D
+
 
 ## `kind` : une clé de GameConfig.BOSS_DATA (nom, vie, score, taille de base).
 func setup(p_game, y: float, kind := "cotonou") -> void:
@@ -27,7 +45,10 @@ func setup(p_game, y: float, kind := "cotonou") -> void:
 	kind_id = kind
 	add_to_group("enemies")
 	var data: Dictionary = GameConfig.BOSS_DATA.get(kind, GameConfig.BOSS_DATA["cotonou"])
-	health = int(data["health"])
+	var lvl: int = game.level_index
+	# Difficulté croissante (CONT-03) : la vie double à chaque niveau (en plus du bonus lié à la puissance de la
+	# sorcière, ajouté par game._spawn_wave après cet appel).
+	health = int(ceil(float(data["health"]) * GameConfig.level_health_scale(lvl)))
 	max_health = health
 	score = int(data["score"])
 	my_scale = float(data["scale"])
@@ -36,7 +57,18 @@ func setup(p_game, y: float, kind := "cotonou") -> void:
 	color = Color(0.3, 0.85, 1.0)
 	position = Vector3(0.0, y, game.spawn_z() - 30.0)
 	scale = Vector3.ONE * my_scale
+	# Le potentiel d'esquive et de bouclier grandit avec le niveau, comme la vie.
+	dodge_chance = clampf(0.1 + 0.1 * lvl, 0.1, 0.7)
+	dodge_cooldown = maxf(2.6 - 0.3 * lvl, 1.0)
+	_dodge_window = clampf(0.25 + 0.07 * lvl, 0.25, 0.6)
+	_dodge_cd = dodge_cooldown * 0.5
+	shield_cooldown = maxf(7.0 - 0.6 * lvl, 2.5)
+	shield_duration = clampf(0.8 + 0.15 * lvl, 0.8, 2.2)
+	_shield_timer = shield_cooldown * 0.6
 	_build()
+	if not _has_own_shield():
+		_shield_mesh = Fx.mesh(self, Fx.sphere(2.2, 20), Effects.shield_material(Color(0.6, 0.85, 1.0)), Vector3.ZERO)
+		_shield_mesh.visible = false
 
 
 func _build() -> void:
@@ -75,6 +107,10 @@ func _physics_process(delta: float) -> void:
 	radius = 2.6 * my_scale * k
 	var hover_z: float = game.boss_hover_z()
 	_move(delta, hover_z)
+	_update_dodge(delta)
+	position.x += _dodge_offset.x
+	position.y += _dodge_offset.y
+	_update_shield(delta)
 	if _orbs != null:
 		_orbs.rotation.z += delta * 1.2
 	if _ring != null:
@@ -87,6 +123,63 @@ func _physics_process(delta: float) -> void:
 	_fire_timer -= delta
 	if _fire_timer <= 0.0 and absf(position.z - hover_z) < 1.0:
 		_attack(health < max_health / 2)
+
+
+## Esquive (CONT-04) : s'il repère un sort de la sorcière qui va le toucher dans moins de `_dodge_window`
+## secondes, il tente de s'écarter (probabilité `dodge_chance`), puis revient doucement à sa place.
+func _update_dodge(delta: float) -> void:
+	_dodge_timer -= delta
+	if _dodge_timer <= 0.0:
+		_dodge_target = Vector2.ZERO
+	_dodge_offset = _dodge_offset.move_toward(_dodge_target, GameConfig.BOSS_DODGE_SPEED * delta)
+	_dodge_cd -= delta
+	if _dodge_cd > 0.0 or dodge_chance <= 0.0:
+		return
+	if _incoming_shot_threat():
+		_dodge_cd = dodge_cooldown
+		if randf() < dodge_chance:
+			var side := 1.0 if randf() < 0.5 else -1.0
+			_dodge_target = Vector2(side, randf_range(-0.6, 0.6)) * GameConfig.BOSS_DODGE_DISTANCE
+			_dodge_timer = GameConfig.BOSS_DODGE_TIME
+
+
+## Un sort de la sorcière va-t-il passer près du boss dans moins de `_dodge_window` secondes ?
+func _incoming_shot_threat() -> bool:
+	for node in get_tree().get_nodes_in_group("player_shots"):
+		var shot := node as Shot
+		if shot.is_queued_for_deletion() or shot.velocity.z >= -0.01:
+			continue
+		var t := (position.z - shot.position.z) / shot.velocity.z
+		if t < 0.0 or t > _dodge_window:
+			continue
+		var miss := (shot.position + shot.velocity * t - position).length()
+		if miss < radius + shot.radius + 1.5:
+			return true
+	return false
+
+
+## Bouclier générique (CONT-04) : des passages d'invulnérabilité périodiques, pendant `shield_duration` secondes
+## toutes les `shield_cooldown` secondes. Rien ne se passe pour un boss qui a son propre bouclier (_has_own_shield).
+func _update_shield(delta: float) -> void:
+	if _has_own_shield():
+		return
+	_shield_timer -= delta
+	if _shield_timer > 0.0:
+		return
+	if _shield_active:
+		_shield_active = false
+		_shield_mesh.visible = false
+		_shield_timer = shield_cooldown
+	elif absf(position.z - game.boss_hover_z()) < 1.0:
+		_shield_active = true
+		_shield_mesh.visible = true
+		_shield_timer = shield_duration
+
+
+## true pour un boss qui gère déjà sa propre invulnérabilité (la garde d'Abomey) : le bouclier générique
+## ci-dessus ne s'applique pas à lui.
+func _has_own_shield() -> bool:
+	return false
 
 
 ## Le déplacement par défaut : il approche jusqu'à sa position de combat puis se balance devant la sorcière.
@@ -110,3 +203,10 @@ func _attack(enraged: bool) -> void:
 
 func _on_damaged() -> void:
 	_flash = 1.0
+
+
+## Invulnérable pendant un passage de bouclier générique (CONT-04).
+func take_damage(amount: int) -> bool:
+	if _shield_active:
+		return false
+	return super.take_damage(amount)

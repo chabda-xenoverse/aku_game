@@ -47,6 +47,8 @@ func setup(p_kind: String, p_pattern: String, p_origin: Vector3, p_game) -> void
 			score = 100
 			drop_chance = 0.2
 			fire_cooldown = 2.6
+	# Difficulté croissante (CONT-03) : la vie double à chaque niveau.
+	health = int(ceil(health * GameConfig.level_health_scale(game.level_index)))
 	max_health = health
 	_fire_timer = randf_range(0.5, fire_cooldown)
 	_phase = randf() * TAU

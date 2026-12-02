@@ -138,6 +138,8 @@ Le texte flottant au-dessus dit ce que c'est.
 
 Les bonus actifs s'affichent sous les vies, avec leur niveau, et le bouclier en bas à droite (voir « Le HUD »). Un bonus déjà au maximum rapporte des points à la place.
 Plus la sorcière est puissante, plus le boss a de vie (+30 % par niveau de bonus), pour que le combat reste un défi.
+La difficulté grimpe aussi avec la campagne (CONT-03) : à chaque niveau, la vie de tous les ennemis (esprits et boss)
+double par rapport au niveau précédent (`GameConfig.LEVEL_DIFFICULTY_MULT`, voir `level_health_scale`).
 Tous les chiffres sont dans `scripts/config.gd` (chercher « Bonus lâchés par les esprits »).
 
 ## Pause et options

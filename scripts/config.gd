@@ -121,6 +121,9 @@ const SHOT_CANCEL_MARGIN := 0.7         ## Marge pour qu'un sort annule facileme
 # taille), choisi par le champ "boss" de cette vague ; voir game.gd : BOSS_CLASSES et boss_*.gd pour l'algorithme.
 const BOSS_HOVER_Z := -26.0
 const BOSS_ENTER_SPEED := 25.0
+const BOSS_DODGE_SPEED := 14.0          ## Vitesse de l'écart (et du retour), en m/s (CONT-04).
+const BOSS_DODGE_DISTANCE := 3.5        ## Distance maximum de l'écart, en mètres.
+const BOSS_DODGE_TIME := 0.4            ## Durée de l'écart avant de revenir à sa place, en secondes.
 const BOSS_DATA := {
 	"cotonou": {"name": "L'Esprit du Lac Nokoué", "health": 60, "score": 2000, "scale": 3.0},
 	"porto_novo": {"name": "L'Esprit du Lagon", "health": 70, "score": 2200, "scale": 2.8},
@@ -135,12 +138,22 @@ const WAVE_SPACING := 9.0               ## Écart entre les esprits d'une colonn
 const ROW_SPACING := 3.5                ## Écart entre les esprits d'une ligne (côte à côte).
 const DESPAWN_Z := 14.0                 ## Derrière la caméra : l'entité disparaît.
 
+# Difficulté croissante (CONT-03) : à chaque niveau, la vie de tous les ennemis (esprits et boss) double par
+# rapport au niveau précédent, pour qu'il faille deux fois plus d'effort pour le vaincre. Voir level_health_scale.
+const LEVEL_DIFFICULTY_MULT := 2.0
+
 # Campagne : fichiers de niveaux, dans l'ordre. Cotonou (1 et 2), puis Porto-Novo, Parakou, Ouidah et Abomey
 # (CONT-01/02) : chacun a sa ville (City.THEMES) et son boss (BOSS_DATA).
 const LEVELS := [
 	"res://levels/level1.json", "res://levels/level2.json", "res://levels/level3.json",
 	"res://levels/level4.json", "res://levels/level5.json", "res://levels/level6.json",
 ]
+
+
+## Le multiplicateur de vie des ennemis pour ce niveau (0 = niveau 1, sans multiplicateur) : LEVEL_DIFFICULTY_MULT
+## à la puissance de l'index, donc ×1, ×2, ×4, ×8, ×16, ×32 du niveau 1 au niveau 6 (CONT-03).
+static func level_health_scale(level_index: int) -> float:
+	return pow(LEVEL_DIFFICULTY_MULT, level_index)
 
 # --- Le toucher (lot 2 : JEU-01, JEU-02, FX-01 à FX-03, HUD-03 à HUD-06) ------------------------------
 # Inertie de la sorcière (JEU-01) : elle accélère et s'arrête en une fraction de seconde au lieu d'être instantanée.

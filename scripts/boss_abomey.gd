@@ -6,14 +6,23 @@ extends Boss
 ## Modèle CC0 (voir assets/CREDITS.md).
 
 const ABOMEY_MODEL := "res://assets/models/characters/Skeleton_Mage.glb"
-const GUARD_COOLDOWN := 7.0
-const GUARD_TIME := 9.0       ## Durée maximum du bouclier (il tombe avant si la garde est vaincue).
+
+var guard_cooldown := 7.0
+var guard_time := 9.0        ## Durée maximum du bouclier (il tombe avant si la garde est vaincue).
 
 var _guard_cd := 4.0
 var _guarded := false
 var _guard_t := 0.0
 var _minions: Array[Spirit] = []
-var _shield_mesh: MeshInstance3D
+
+
+func setup(p_game, y: float, kind := "abomey") -> void:
+	super.setup(p_game, y, kind)
+	# Son potentiel de garde grandit aussi à chaque niveau (CONT-03/04) : plus fréquente et plus longue.
+	var lvl: int = game.level_index
+	guard_cooldown = maxf(7.0 - 0.6 * lvl, 2.5)
+	guard_time = clampf(9.0 + 1.0 * lvl, 9.0, 14.0)
+	_guard_cd = guard_cooldown * 0.6
 
 
 func _build() -> void:
@@ -60,9 +69,14 @@ func _physics_process(delta: float) -> void:
 			_raise_guard()
 
 
+## Son propre bouclier (la garde) remplace le bouclier générique de la classe de base.
+func _has_own_shield() -> bool:
+	return true
+
+
 func _raise_guard() -> void:
 	_guarded = true
-	_guard_t = GUARD_TIME
+	_guard_t = guard_time
 	_shield_mesh.visible = true
 	game.hud.toast("Il appelle sa garde !", Color(1.0, 0.55, 0.3))
 	for side in [-1.0, 1.0]:
@@ -72,7 +86,7 @@ func _raise_guard() -> void:
 func _drop_guard() -> void:
 	_guarded = false
 	_shield_mesh.visible = false
-	_guard_cd = GUARD_COOLDOWN
+	_guard_cd = guard_cooldown
 	for m in _minions:
 		if is_instance_valid(m) and not m.is_queued_for_deletion():
 			m.queue_free()
