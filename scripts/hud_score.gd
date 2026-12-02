@@ -40,6 +40,6 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	HudDraw.plate(self, Rect2(Vector2.ZERO, SIZE))
 	HudDraw.wax_disc(self, Vector2(34.0, 32.0), 18.0 * (1.0 + 0.18 * _pulse))
-	HudDraw.text(self, Vector2(66.0, 25.0), "SCORE", 17, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
+	HudDraw.text(self, Vector2(66.0, 25.0), "SCORE", 19, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 	HudDraw.text(self, Vector2(66.0, 55.0), "%06d" % int(round(_shown)), 34,
 			UiStyle.TEXT.lerp(UiStyle.WAX_YELLOW, _pulse))

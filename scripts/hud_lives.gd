@@ -46,6 +46,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var warn := lives == 1
 	var blink := 0.5 + 0.5 * sin(_t * 8.0)
+	if warn and not Settings.reduce_motion:
+		draw_set_transform(Vector2(sin(_t * 61.0), cos(_t * 53.0)) * 1.4)      # le cadre tremble de 2 px (HUD-04)
 	var edge := UiStyle.WAX_YELLOW.lerp(UiStyle.DANGER, blink if warn else _hurt)
 	HudDraw.plate(self, Rect2(Vector2.ZERO, size), edge, UiStyle.HUD_PLATE, 10, false)
 	for i in capacity:

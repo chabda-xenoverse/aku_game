@@ -2,7 +2,7 @@ class_name HudBanner
 extends Control
 ## Le titre qui s'affiche au début d'un niveau (et pour « Vue 2D », « Niveau terminé »…), en haut au centre :
 ## une plaque compacte (56 px, une seule ligne) avec deux disques wax et, dessous, un filet vert / jaune / rouge.
-## Un titre « Niveau 1 — L'avenue des spectres » devient « NIVEAU 1 » en petit suivi du nom en plus grand, sur la même ligne.
+## Un titre « Niveau 1 — L'avenue des esprits » devient « NIVEAU 1 » en petit suivi du nom en plus grand, sur la même ligne.
 ## Il reste 2,2 s (HUD-02 : la pile de plaques du haut ne doit plus masquer la zone où apparaît le boss).
 
 const WIDTH := 960.0

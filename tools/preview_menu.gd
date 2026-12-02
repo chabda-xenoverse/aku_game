@@ -36,7 +36,7 @@ func _process(_delta: float) -> bool:
 			"gameover":
 				game.score = 12480
 				game.state = game.State.GAME_OVER
-				game._show_game_over("Les spectres ont eu raison de toi…")
+				game._show_game_over("Les esprits ont eu raison de toi…")
 			"victoire":
 				game.score = 48250
 				game.state = game.State.VICTORY

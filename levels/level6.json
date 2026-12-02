@@ -1,0 +1,15 @@
+{
+    "name": "Niveau 6 — Les murs du palais",
+    "city": "abomey",
+    "waves": [
+        { "time": 2.0,  "type": "esprit_rouge", "count": 3, "x": 0.0,  "y": 2.0, "pattern": "hover",  "formation": "row" },
+        { "time": 7.0,  "type": "feu_follet",   "count": 8, "x": 0.0,  "y": 3.0, "pattern": "zigzag", "formation": "row" },
+        { "time": 12.0, "type": "feu_follet",   "count": 8, "x": -3.0, "y": 1.0, "pattern": "spiral" },
+        { "time": 13.0, "type": "feu_follet",   "count": 8, "x": 3.0,  "y": 1.0, "pattern": "spiral" },
+        { "time": 18.0, "type": "esprit_rouge", "count": 4, "x": 0.0,  "y": 1.0, "pattern": "sine",   "formation": "row" },
+        { "time": 24.0, "type": "feu_follet",   "count": 9, "x": 0.0,  "y": 4.0, "pattern": "linear", "formation": "row" },
+        { "time": 30.0, "type": "esprit_rouge", "count": 5, "x": 0.0,  "y": 2.0, "pattern": "hover",  "formation": "row" },
+        { "time": 37.0, "type": "feu_follet",   "count": 9, "x": 0.0,  "y": 0.0, "pattern": "zigzag", "formation": "row" },
+        { "time": 45.0, "type": "boss",         "count": 1, "x": 0.0,  "y": 2.0, "pattern": "hover",  "boss": "abomey" }
+    ]
+}

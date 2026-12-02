@@ -97,5 +97,5 @@ func _toasts() -> void:
 			h.toast("CADENCE MAX  +200", Bonus.KINDS["cadence"]["color"], "cadence")
 			h.toast("+1 VIE", Bonus.KINDS["vie"]["color"], "vie")
 		"boss", "boss_bas":
-			h.flash("Un grand spectre approche !")
+			h.flash("Un grand esprit approche !")
 			h.toast("Aïe : benne !", Color(1.0, 0.6, 0.3))

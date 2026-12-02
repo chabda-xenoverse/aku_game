@@ -3,7 +3,7 @@ extends Control
 ## La jauge du sort chargé, en bas à gauche : une orbe de verre (shaders/hud_orb.gdshader) qui se remplit d'un
 ## liquide rose pendant qu'on maintient la touche de tir. Pleine, elle pulse et affiche « PRÊT ».
 
-const SIZE := Vector2(300.0, 104.0)
+const SIZE := Vector2(340.0, 104.0)
 const ORB := 104.0
 const SHADER := preload("res://shaders/hud_orb.gdshader")
 
@@ -43,9 +43,9 @@ func set_ratio(r: float) -> void:
 
 func _draw() -> void:
 	var x := ORB - 8.0
-	HudDraw.text(self, Vector2(x, 46.0), "SORT CHARGÉ", 18, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
+	HudDraw.text(self, Vector2(x, 46.0), "SORT CHARGÉ", 20, UiStyle.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 	if ratio >= 0.999:
 		HudDraw.text(self, Vector2(x, 76.0), "PRÊT !", 28, UiStyle.ACCENT)
 	else:
-		HudDraw.text(self, Vector2(x, 72.0), "Maintenir %s" % ControlScheme.current()["fire"], 18, UiStyle.TEXT_DIM,
+		HudDraw.text(self, Vector2(x, 72.0), "Maintenir %s" % ControlScheme.current()["fire"], 20, UiStyle.TEXT_DIM,
 				HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)

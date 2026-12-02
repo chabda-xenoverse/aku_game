@@ -32,10 +32,67 @@ var _colliders: Array[Dictionary] = []   ## Les obstacles du sol : {node, half (
 var _window_mesh: QuadMesh
 var _window_mats: Array[StandardMaterial3D] = []
 var _wall_mats: Array[StandardMaterial3D] = []
+var _moon: DirectionalLight3D         ## La lumière de la lune (ses ombres : qualité haute).
 var _road_mat: ShaderMaterial          ## L'asphalte : son bruit défile avec la ville.
 var _scroll := 0.0                     ## Distance parcourue par le décor (pour l'asphalte).
 var _pool_mesh: QuadMesh               ## Flaque de lumière sous les lampadaires (partagée par tous).
 var _pool_mat: ShaderMaterial
+
+# Habillage par ville (CONT-01) : chaque niveau a sa ville (City.THEMES, choisie par game._load_level via set_theme).
+# Les bâtiments, voitures et palmiers restent les mêmes modèles CC0 partout (comme pour Cotonou) ; ce qui change,
+# c'est l'ambiance (ciel, brume, lumières) et le monument. Tout est réglé d'un coup, caché par le balayage de wax
+# entre deux niveaux (HUD-07) : jamais pendant que le joueur regarde.
+var theme := "cotonou"
+var _sky_mat: ProceduralSkyMaterial
+var _env: Environment
+var _dome_mat: ShaderMaterial
+var _skyline_mat: StandardMaterial3D
+var _lamp_lights: Array[OmniLight3D] = []
+var _monument: Node3D
+var _monument_pos := Vector3.ZERO
+
+const THEMES := {
+	"cotonou": {
+		"sky_top": Color(0.01, 0.015, 0.05), "sky_horizon": Color(0.2, 0.09, 0.13),
+		"ground_horizon": Color(0.2, 0.09, 0.13), "ground_bottom": Color(0.01, 0.01, 0.02),
+		"fog": Color(0.17, 0.09, 0.19), "ambient": Color(0.16, 0.18, 0.32),
+		"moon": Color(0.6, 0.7, 1.0), "lamp": Color(1.0, 0.62, 0.3),
+		"skyline": Color(0.06, 0.06, 0.1), "dome": Color(0.9, 0.35, 0.25),
+		"windows": [Color(1.0, 0.72, 0.35), Color(1.0, 0.85, 0.55), Color(0.7, 0.85, 1.0), Color(1.0, 0.55, 0.25)],
+	},
+	"porto_novo": {   # la lagune : ambiance plus fraîche, bleu-vert.
+		"sky_top": Color(0.01, 0.03, 0.05), "sky_horizon": Color(0.08, 0.18, 0.2),
+		"ground_horizon": Color(0.08, 0.18, 0.2), "ground_bottom": Color(0.0, 0.02, 0.03),
+		"fog": Color(0.07, 0.17, 0.2), "ambient": Color(0.14, 0.22, 0.28),
+		"moon": Color(0.65, 0.85, 0.95), "lamp": Color(0.7, 0.92, 0.9),
+		"skyline": Color(0.05, 0.09, 0.1), "dome": Color(0.25, 0.55, 0.55),
+		"windows": [Color(0.6, 0.95, 0.9), Color(0.85, 0.95, 0.75), Color(1.0, 0.85, 0.55), Color(0.55, 0.8, 1.0)],
+	},
+	"parakou": {   # le carrefour du Nord : savane sèche, lueur ocre.
+		"sky_top": Color(0.03, 0.02, 0.02), "sky_horizon": Color(0.28, 0.16, 0.06),
+		"ground_horizon": Color(0.28, 0.16, 0.06), "ground_bottom": Color(0.02, 0.015, 0.01),
+		"fog": Color(0.22, 0.13, 0.07), "ambient": Color(0.24, 0.18, 0.12),
+		"moon": Color(0.95, 0.8, 0.55), "lamp": Color(1.0, 0.5, 0.15),
+		"skyline": Color(0.09, 0.07, 0.05), "dome": Color(0.85, 0.5, 0.15),
+		"windows": [Color(1.0, 0.75, 0.3), Color(1.0, 0.6, 0.25), Color(0.95, 0.85, 0.5), Color(0.85, 0.5, 0.2)],
+	},
+	"ouidah": {   # la côte : turquoise et embruns.
+		"sky_top": Color(0.01, 0.02, 0.05), "sky_horizon": Color(0.05, 0.16, 0.22),
+		"ground_horizon": Color(0.05, 0.16, 0.22), "ground_bottom": Color(0.0, 0.01, 0.03),
+		"fog": Color(0.05, 0.15, 0.2), "ambient": Color(0.14, 0.24, 0.3),
+		"moon": Color(0.75, 0.9, 1.0), "lamp": Color(0.75, 0.9, 1.0),
+		"skyline": Color(0.04, 0.08, 0.1), "dome": Color(0.2, 0.6, 0.65),
+		"windows": [Color(0.65, 0.95, 0.95), Color(1.0, 0.8, 0.45), Color(0.6, 0.85, 1.0), Color(1.0, 0.65, 0.3)],
+	},
+	"abomey": {   # la ville royale : terre cuite et ocre rouge.
+		"sky_top": Color(0.02, 0.01, 0.02), "sky_horizon": Color(0.26, 0.1, 0.08),
+		"ground_horizon": Color(0.26, 0.1, 0.08), "ground_bottom": Color(0.02, 0.01, 0.01),
+		"fog": Color(0.2, 0.08, 0.08), "ambient": Color(0.22, 0.14, 0.14),
+		"moon": Color(0.9, 0.75, 0.65), "lamp": Color(1.0, 0.35, 0.2),
+		"skyline": Color(0.08, 0.05, 0.05), "dome": Color(0.75, 0.25, 0.2),
+		"windows": [Color(1.0, 0.65, 0.3), Color(0.95, 0.5, 0.25), Color(1.0, 0.8, 0.5), Color(0.8, 0.4, 0.2)],
+	},
+}
 
 
 func _ready() -> void:
@@ -70,6 +127,12 @@ func set_side_view(on: bool) -> void:
 	# Cachées, elles ne comptent pas non plus pour les collisions.
 	for car in _cars:
 		car.visible = not (on and car.position.x > 0.0)
+
+
+## Les ombres de la lune sur les façades et la route (qualité haute seulement : -26 % d'images/s mesurés par le rapport).
+func set_shadows(on: bool) -> void:
+	_moon.shadow_enabled = on
+	_moon.directional_shadow_max_distance = 60.0
 
 
 func _process(delta: float) -> void:
@@ -128,6 +191,8 @@ func _build_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
+	_sky_mat = sky_mat
+	_env = env
 
 	var moonlight := DirectionalLight3D.new()
 	moonlight.light_color = Color(0.6, 0.7, 1.0)
@@ -135,6 +200,7 @@ func _build_environment() -> void:
 	moonlight.rotation_degrees = Vector3(-35.0, 150.0, 0.0)
 	moonlight.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(moonlight)
+	_moon = moonlight
 
 
 func _build_sky() -> void:
@@ -153,6 +219,7 @@ func _build_sky() -> void:
 	var dome_mesh := QuadMesh.new()
 	dome_mesh.size = Vector2(1500, 150)
 	Fx.mesh(self, dome_mesh, dome_mat, Vector3(0, GameConfig.GROUND_Y + 75.0, -440))
+	_dome_mat = dome_mat
 
 	# Les étoiles : 400 petites et 60 plus grosses, chacune d'une teinte (blanc, bleuté, chaud) et qui scintille.
 	var tints := [Color(0.9, 0.92, 1.0), Color(0.75, 0.85, 1.0), Color(1.0, 0.92, 0.78), Color(1.0, 0.97, 0.95)]
@@ -193,11 +260,11 @@ func _build_ground() -> void:
 
 ## Ligne des toits au loin, immobile : donne l'horizon de la ville.
 func _build_skyline() -> void:
-	var mat := Fx.mat(Color(0.06, 0.06, 0.1))
+	_skyline_mat = Fx.mat(Color(0.06, 0.06, 0.1))
 	for i in 70:
 		var w := randf_range(12, 30)
 		var h := randf_range(15, 60)
-		var b := _building(w, h, 15.0, mat, 0.06, false)
+		var b := _building(w, h, 15.0, _skyline_mat, 0.06, false)
 		b.position = Vector3(randf_range(-320, 320), GameConfig.GROUND_Y, randf_range(-360, -330))
 		add_child(b)
 
@@ -257,10 +324,11 @@ func _building_row(side: float, x_front: float, height: Vector2, with_monument: 
 	var index := 0
 	while z < NEAR_Z:
 		if with_monument and side < 0.0 and index == 6:
-			# Place de l'Étoile Rouge : une trouée dans la rangée de gauche.
-			var monument := _red_star_monument()
-			monument.position = Vector3(side * (x_front + 6.0), GameConfig.GROUND_Y, z + 15.0)
-			_scrolling.add_child(monument)
+			# Le monument de la ville : une trouée dans la rangée de gauche (change avec set_theme).
+			_monument_pos = Vector3(side * (x_front + 6.0), GameConfig.GROUND_Y, z + 15.0)
+			_monument = _monument_for_theme(theme)
+			_monument.position = _monument_pos
+			_scrolling.add_child(_monument)
 			z += 30.0
 		else:
 			var path: String = CITY_DIR + "building_%s_withoutBase.gltf" % BUILDINGS.pick_random()
@@ -302,6 +370,128 @@ func _building(w: float, h: float, d: float, wall: Material, window_chance: floa
 		Fx.mesh(b, Fx.box(Vector3(w * 0.6, 0.7, 0.1)), Fx.mat(colors.pick_random(), 2.0),
 				Vector3(0, 2.8, d / 2.0 + 0.1))
 	return b
+
+
+## Change de ville (CONT-01) : ciel, brume, lumières et monument. Appelé par game._load_level, pendant le
+## balayage de wax qui cache l'écran entre deux niveaux (jamais pendant que le joueur regarde).
+func set_theme(new_theme: String) -> void:
+	if not THEMES.has(new_theme):
+		new_theme = "cotonou"
+	theme = new_theme
+	var t: Dictionary = THEMES[theme]
+	_sky_mat.sky_top_color = t["sky_top"]
+	_sky_mat.sky_horizon_color = t["sky_horizon"]
+	_sky_mat.ground_horizon_color = t["ground_horizon"]
+	_sky_mat.ground_bottom_color = t["ground_bottom"]
+	_env.fog_light_color = t["fog"]
+	_env.ambient_light_color = t["ambient"]
+	_moon.light_color = t["moon"]
+	_dome_mat.set_shader_parameter("color", t["dome"])
+	_skyline_mat.albedo_color = t["skyline"]
+	var windows: Array = t["windows"]
+	for i in _window_mats.size():
+		var c: Color = windows[i % windows.size()]
+		_window_mats[i].albedo_color = c
+		_window_mats[i].emission = c
+	for light in _lamp_lights:
+		light.light_color = t["lamp"]
+	if _monument != null and is_instance_valid(_monument):
+		_monument.queue_free()
+	_monument = _monument_for_theme(theme)
+	_monument.position = _monument_pos
+	_scrolling.add_child(_monument)
+
+
+## Le monument de la ville, à la place de l'Étoile Rouge : un par thème (tous inventés, pour rester neutres).
+func _monument_for_theme(t: String) -> Node3D:
+	match t:
+		"porto_novo":
+			return _baobab_monument()
+		"parakou":
+			return _clocktower_monument()
+		"ouidah":
+			return _lighthouse_monument()
+		"abomey":
+			return _palace_wall_monument()
+		_:
+			return _red_star_monument()
+
+
+## Porto-Novo, la lagune : un grand baobab.
+func _baobab_monument() -> Node3D:
+	var m := Node3D.new()
+	var bark := Fx.mat(Color(0.32, 0.22, 0.15))
+	Fx.mesh(m, Fx.cylinder(1.6, 2.2, 7.0, 10), bark, Vector3(0, 3.5, 0))
+	var crown := Fx.mat(Color(0.18, 0.28, 0.14))
+	for i in 7:
+		var a := TAU * i / 7.0
+		var r := randf_range(1.6, 2.4)
+		Fx.mesh(m, Fx.sphere(r, 10), crown, Vector3(cos(a) * 1.8, 7.5 + sin(a) * 0.6, sin(a) * 1.8))
+	Fx.mesh(m, Fx.sphere(2.6, 12), crown, Vector3(0, 8.2, 0))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.6, 0.95, 0.85)
+	glow.light_energy = 3.0
+	glow.omni_range = 18.0
+	glow.position = Vector3(0, 8.0, 0)
+	m.add_child(glow)
+	return m
+
+
+## Parakou, le carrefour du Nord : une tour-horloge.
+func _clocktower_monument() -> Node3D:
+	var m := Node3D.new()
+	var stone := Fx.mat(Color(0.5, 0.42, 0.3))
+	Fx.mesh(m, Fx.box(Vector3(4, 1.0, 4)), stone, Vector3(0, 0.5, 0))
+	Fx.mesh(m, Fx.cylinder(1.3, 1.6, 14.0, 10), stone, Vector3(0, 8.0, 0))
+	var face := Fx.mat(Color(0.95, 0.85, 0.6), 1.5)
+	Fx.mesh(m, Fx.cylinder(1.5, 1.5, 0.3, 16), face, Vector3(0, 15.2, 1.4), Vector3(PI / 2.0, 0, 0))
+	var needle := Fx.mat(Color(0.1, 0.1, 0.1))
+	Fx.mesh(m, Fx.box(Vector3(0.12, 1.0, 0.05)), needle, Vector3(0, 15.6, 1.56))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.75, 0.4)
+	glow.light_energy = 4.0
+	glow.omni_range = 16.0
+	glow.position = Vector3(0, 15.2, 1.6)
+	m.add_child(glow)
+	return m
+
+
+## Ouidah, la côte : un phare.
+func _lighthouse_monument() -> Node3D:
+	var m := Node3D.new()
+	var white := Fx.mat(Color(0.85, 0.85, 0.82))
+	var red := Fx.mat(Color(0.65, 0.15, 0.12))
+	Fx.mesh(m, Fx.cylinder(1.8, 2.2, 3.0, 12), white, Vector3(0, 1.5, 0))
+	Fx.mesh(m, Fx.cylinder(1.1, 1.8, 10.0, 12), white, Vector3(0, 8.0, 0))
+	Fx.mesh(m, Fx.cylinder(1.3, 1.3, 1.0, 12), red, Vector3(0, 13.5, 0))
+	var lamp_glow := OmniLight3D.new()
+	lamp_glow.light_color = Color(1.0, 0.95, 0.75)
+	lamp_glow.light_energy = 6.0
+	lamp_glow.omni_range = 26.0
+	lamp_glow.position = Vector3(0, 14.3, 0)
+	m.add_child(lamp_glow)
+	Fx.mesh(m, Fx.sphere(0.9, 10), Fx.mat(Color(1.0, 0.95, 0.8), 4.0), Vector3(0, 14.3, 0))
+	return m
+
+
+## Abomey, la ville royale : un pan de mur de terre et deux piliers, au motif en losanges (invention neutre,
+## sans scène ni symbole précis).
+func _palace_wall_monument() -> Node3D:
+	var m := Node3D.new()
+	var clay := Fx.mat(Color(0.45, 0.22, 0.14))
+	Fx.mesh(m, Fx.box(Vector3(8.0, 3.2, 0.8)), clay, Vector3(0, 1.6, 0))
+	var trim := Fx.mat(Color(0.7, 0.45, 0.2), 0.6)
+	for i in 6:
+		Fx.mesh(m, Fx.box(Vector3(0.9, 0.9, 0.9)), trim, Vector3(-3.0 + i * 1.2, 3.0, 0.5), Vector3(0, 0, PI / 4.0))
+	for side in [-1.0, 1.0]:
+		Fx.mesh(m, Fx.cylinder(0.5, 0.6, 4.4, 10), clay, Vector3(side * 4.4, 2.2, 0))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.65, 0.35)
+	glow.light_energy = 3.5
+	glow.omni_range = 16.0
+	glow.position = Vector3(0, 3.0, 2.0)
+	m.add_child(glow)
+	return m
 
 
 ## La Place de l'Étoile Rouge : une colonne surmontée d'une étoile rouge.
@@ -350,6 +540,7 @@ func _street_furniture(side: float) -> void:
 			light.omni_range = 11.0
 			light.position = Vector3(-side * 1.6, LAMP_HEIGHT * 0.9, 0)
 			item.add_child(light)
+			_lamp_lights.append(light)
 			# Ampoule visible au bout du bras.
 			Fx.mesh(item, Fx.sphere(0.3, 10), Fx.mat(Color(1.0, 0.7, 0.35), 5.0), Vector3(-side * 1.6, LAMP_HEIGHT * 0.93, 0))
 			# Flaque de lumière et reflet allongé sur la chaussée, sous l'ampoule (GFX-05).

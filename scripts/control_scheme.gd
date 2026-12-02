@@ -63,7 +63,7 @@ static func summary(i: int) -> String:
 static func title_help() -> String:
 	var s := current()
 	return "%s : voler     %s : lancer un sort\n" % [s["move"], s["fire"]] \
-			+ "Maintenir %s : sort chargé     P : vue 3D / 2D\n" % s["fire"] \
+			+ "Maintenir %s : sort chargé     P : vue 3D / 2D     O : options\n" % s["fire"] \
 			+ "%s : activer le bouclier, quand on en a un\n" % s["shield"] \
 			+ "Près du sol, elle atterrit et court.\n" + s["jump"]
 
@@ -84,10 +84,16 @@ static func short_jump_hint() -> String:
 ## À appeler au lancement du jeu (et à chaque rechargement de la scène) : actions fixes, puis le mode en cours.
 static func setup() -> void:
 	_bind("start", [KEY_ENTER, KEY_KP_ENTER], -1, 0.0, JOY_BUTTON_START)
-	_bind("quit", [KEY_ESCAPE])
+	_bind("quit", [KEY_ESCAPE], -1, 0.0, JOY_BUTTON_BACK)       # Échap : pause en partie, quitter dans les menus
 	# Les menus se parcourent avec les flèches ou Z / S, quel que soit le mode de jeu choisi.
 	_bind("menu_up", [KEY_UP, KEY_Z], JOY_AXIS_LEFT_Y, -1.0)
 	_bind("menu_down", [KEY_DOWN, KEY_S], JOY_AXIS_LEFT_Y, 1.0)
+	_bind("menu_left", [KEY_LEFT, KEY_Q], JOY_AXIS_LEFT_X, -1.0)     # changer une valeur dans l'écran d'options
+	_bind("menu_right", [KEY_RIGHT, KEY_D], JOY_AXIS_LEFT_X, 1.0)
+	_bind("options", [KEY_O], -1, 0.0, JOY_BUTTON_Y)                # ouvre les options depuis l'écran titre
+	_bind("menu_left", [KEY_LEFT, KEY_Q], JOY_AXIS_LEFT_X, -1.0)     # changer une valeur dans l'écran d'options
+	_bind("menu_right", [KEY_RIGHT, KEY_D], JOY_AXIS_LEFT_X, 1.0)
+	_bind("options", [KEY_O], -1, 0.0, JOY_BUTTON_Y)                # ouvre les options depuis l'écran titre
 	apply(index)
 
 

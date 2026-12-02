@@ -7,7 +7,7 @@ extends Control
 const SIZE := Vector2(640.0, 84.0)
 const BAR := Rect2(26.0, 44.0, 588.0, 22.0)
 
-var boss_name := GameConfig.BOSS_NAME
+var boss_name := GameConfig.BOSS_DATA["cotonou"]["name"]
 var ratio := 1.0
 var _ghost := 1.0       ## La vie « perdue » qui rattrape lentement la vraie.
 var _fade := 0.0
@@ -32,8 +32,9 @@ func _init() -> void:
 	add_child(_bottom)
 
 
-## À appeler à chaque image : `active` faux quand il n'y a pas de boss ; `r` : sa vie, de 0 à 1.
-func update_boss(active: bool, r: float) -> void:
+## À appeler à chaque image : `active` faux quand il n'y a pas de boss ; `r` : sa vie, de 0 à 1 ; `name` : son nom
+## (CONT-02, un par ville), laissé vide pour garder celui déjà affiché.
+func update_boss(active: bool, r: float, name := "") -> void:
 	if active and not visible:
 		visible = true
 		_fade = 0.0
@@ -44,6 +45,8 @@ func update_boss(active: bool, r: float) -> void:
 		set_process(false)
 	if active:
 		ratio = clampf(r, 0.0, 1.0)
+		if name != "":
+			boss_name = name
 
 
 func _process(delta: float) -> void:

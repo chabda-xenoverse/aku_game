@@ -9,7 +9,7 @@ const SIZE := Vector2(196.0, 138.0)
 const RADIUS := 36.0
 # Les libellés : « BOUCLIER ACTIF » mesure 143 px en 18 px gras, il lui faut 190 px (140 px le coupait en « ACTI »).
 const LABEL_W := 190.0
-const LABEL_SIZE := 18
+const LABEL_SIZE := 20
 const ACTIVE_LABEL := "BOUCLIER ACTIF"
 const READY_LABEL := "BOUCLIER PRÊT"
 const CENTER_X := SIZE.x - LABEL_W / 2.0 - 3.0     ## Le centre du médaillon et de son libellé.
@@ -67,7 +67,7 @@ func _draw() -> void:
 			var small := c + Vector2(-84.0, 12.0)
 			HudDraw.medallion(self, small, 18.0, color, pulse)
 			HudDraw.glyph(self, "bouclier", small, 10.0, color.lightened(0.2))
-			HudDraw.keycap(self, small + Vector2(-17.0, 24.0), key, 16)
+			HudDraw.keycap(self, small + Vector2(-17.0, 24.0), key, 19)
 	elif stored:
 		HudDraw.medallion(self, c, RADIUS, color.lightened(0.1 * pulse), 0.6 + 0.4 * pulse)
 		HudDraw.glyph(self, "bouclier", c, 20.0, color.lightened(0.25))

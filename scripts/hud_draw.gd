@@ -49,6 +49,10 @@ static func plate(ci: CanvasItem, rect: Rect2, edge: Color = UiStyle.WAX_YELLOW,
 		_plate.shadow_size = 6
 		_plate.shadow_offset = Vector2(0.0, 2.0)
 		_plate.set_border_width_all(2)
+	if Settings.high_contrast:          # contraste élevé (HUD-08) : plaques presque opaques et bord blanc de 3 px
+		fill = Color(fill.r, fill.g, fill.b, 0.96)
+		edge = edge.lerp(Color.WHITE, 0.6)
+	_plate.set_border_width_all(3 if Settings.high_contrast else 2)
 	_plate.bg_color = fill
 	_plate.border_color = edge
 	_plate.set_corner_radius_all(radius)

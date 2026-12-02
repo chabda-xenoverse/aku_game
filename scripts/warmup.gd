@@ -19,7 +19,6 @@ static var done := false         ## Le pré-chauffage a déjà eu lieu dans ce p
 
 var _game: Node3D
 var _hud: Hud
-var _hud_was_visible := true
 var _stuff: Node3D
 var _cover: CanvasLayer
 var _frames := 0
@@ -41,7 +40,6 @@ static func run(game: Node3D, hud: Hud) -> Warmup:
 func _begin(game: Node3D, hud: Hud) -> void:
 	_game = game
 	_hud = hud
-	_hud_was_visible = hud.visible
 	# Le rideau : au-dessus de tout (HUD, menus), pour qu'on ne voie rien de ce qui est fabriqué.
 	_cover = CanvasLayer.new()
 	_cover.layer = 100
@@ -95,13 +93,17 @@ func _build_creatures() -> void:
 		_stuff.add_child(spirit)
 		spirit.position = Vector3(x, -1.0, 0.0)
 		x += 1.6
-	var boss := Boss.new()
-	boss.setup(_game, 0.0)
-	boss.remove_from_group("enemies")
-	boss.set_physics_process(false)
-	_stuff.add_child(boss)
-	boss.position = Vector3(0.0, 2.0, -6.0)
-	boss.scale = Vector3.ONE * 0.4
+	var bx := 0.0
+	for spec in [[Boss, "cotonou"], [BossPortoNovo, "porto_novo"], [BossParakou, "parakou"],
+			[BossOuidah, "ouidah"], [BossAbomey, "abomey"]]:
+		var boss: Boss = (spec[0] as GDScript).new()
+		boss.setup(_game, 0.0, spec[1])
+		boss.remove_from_group("enemies")
+		boss.set_physics_process(false)
+		_stuff.add_child(boss)
+		boss.position = Vector3(bx, 2.0, -6.0)
+		boss.scale = Vector3.ONE * 0.4
+		bx += 0.1
 
 
 func _build_bonuses() -> void:
@@ -128,6 +130,13 @@ func _process(_delta: float) -> void:
 	_hud.update_stats(0, 3, 1.0, _fake_boss)
 	_hud.set_power({"force": 2, "boules": 4, "vitesse": 1, "cadence": 1})
 	_hud.set_shield(true, 3.0, "E")
+	# Les couches plein écran du lot 2 : score flottant, croix de touche, crochet de visée, arc de danger, chevrons.
+	var at := _stuff.global_position
+	_hud.popup("+100", at, Color(0.5, 1.0, 0.8))
+	_hud.popup("FORCE", at + Vector3(1.0, 1.0, 0.0), Color(1.0, 0.4, 0.3), 22, "force")
+	_hud.hit_marker()
+	_hud.update_aim(true, at, true, at, 2.0, 1.0)
+	_hud.update_threats([{"world": at + Vector3(-30.0, 0.0, 0.0), "k": 1.0}], [{"world": at, "k": 0.5}])
 	if _frames >= FRAMES:
 		_finish()
 
@@ -138,6 +147,9 @@ func _finish() -> void:
 	_fake_boss.free()
 	_hud.clear_messages()
 	_hud.update_stats(0, 3, 0.0, null)
-	_hud.visible = _hud_was_visible
+	# Le HUD est visible pendant la partie seulement (les menus le cachent) : on le remet selon l'état du jeu à cet instant,
+	# pas selon celui du début (une partie lancée pendant le pré-chauffage, comme en mode capture, doit garder son HUD).
+	var playing: bool = _game.state == _game.State.PLAYING or _game.state == _game.State.LEVEL_CLEAR
+	_hud.visible = playing
 	_cover.queue_free()
 	queue_free()

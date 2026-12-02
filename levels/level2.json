@@ -1,5 +1,6 @@
 {
-    "name": "Niveau 2 — La nuit des spectres",
+    "name": "Niveau 2 — La nuit des esprits",
+    "city": "cotonou",
     "waves": [
         { "time": 2.0,  "type": "feu_follet",   "count": 5, "x": 0.0,  "y": 4.0, "pattern": "sine", "formation": "row" },
         { "time": 5.0,  "type": "feu_follet",   "count": 5, "x": 0.0,  "y": -1.0, "pattern": "sine", "formation": "row" },
@@ -9,6 +10,6 @@
         { "time": 17.0, "type": "esprit_rouge", "count": 3, "x": 0.0,  "y": 4.0, "pattern": "zigzag", "formation": "row" },
         { "time": 21.0, "type": "feu_follet",   "count": 6, "x": 0.0,  "y": 0.0, "pattern": "linear", "formation": "row" },
         { "time": 24.0, "type": "esprit_rouge", "count": 3, "x": 0.0,  "y": 1.0, "pattern": "hover", "formation": "row" },
-        { "time": 32.0, "type": "boss",         "count": 1, "x": 0.0,  "y": 2.0, "pattern": "hover" }
+        { "time": 32.0, "type": "boss",         "count": 1, "x": 0.0,  "y": 2.0, "pattern": "hover", "boss": "cotonou" }
     ]
 }

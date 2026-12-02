@@ -180,6 +180,18 @@ static func smoke(parent: Node3D, pos: Vector3, count: int, radius: float, lifet
 
 # --- Effets composés -------------------------------------------------------------------
 
+## Un petit nuage de poussière latéritique (atterrissage de la sorcière, SOR-07) : 8 bouffées brun-rouge qui montent et s'étalent.
+static func dust(parent: Node3D, pos: Vector3) -> FxLife:
+	var fx := _life(parent, pos, 1.0)
+	var colors := fade(Color(0.55, 0.26, 0.14, 0.55), Color(0.45, 0.22, 0.12, 0.4), Color(0.4, 0.2, 0.1))
+	var motion := particle_motion(Vector3.UP, 80.0, 0.6, 1.6, 0.3, 1.8, 0.5, 0.9, colors, 1.0)
+	motion.scale_curve = size_curve(0.4, 1.5)
+	var m := ShaderMaterial.new()
+	m.shader = SMOKE
+	emitter(fx, Vector3.ZERO, m, motion, 8, 0.8)
+	return fx
+
+
 ## Éclair au départ d'un sort, au bout du balai.
 static func muzzle(parent: Node3D, pos: Vector3, color: Color, charged := false) -> FxLife:
 	var fx := _life(parent, pos, 0.3)
@@ -292,12 +304,13 @@ static func explosion(parent: Node3D, pos: Vector3, color: Color, size: float) -
 
 
 ## La mort du boss : une série d'explosions autour de lui, de plus en plus fortes, et un grand éclat final.
-## `shake` : fonction appelée avec une force de secousse de caméra.
+## `shake` : fonction appelée avec une force de secousse de caméra ; `on_final` (facultatif) : appelée au grand éclat final
+## (le jeu y met un ralenti, FX-03).
 ## FX-05 : une explosion toutes les 0,34 s (≈ 2,9 par seconde, sous la limite de 3 flashs par seconde sur une grande surface ;
 ## c'était toutes les 0,17 s, soit 6 par seconde), et le grand éclat final à la fin de la série.
 const BOSS_BLAST_INTERVAL := 0.34
 
-static func boss_death(parent: Node3D, pos: Vector3, color: Color, shake: Callable) -> FxLife:
+static func boss_death(parent: Node3D, pos: Vector3, color: Color, shake: Callable, on_final := Callable()) -> FxLife:
 	var series_end := 9 * BOSS_BLAST_INTERVAL
 	var fx := _life(parent, pos, series_end + 1.0)
 	var state := {"next": 0}
@@ -314,4 +327,6 @@ static func boss_death(parent: Node3D, pos: Vector3, color: Color, shake: Callab
 			Effects.explosion(parent, pos, Color(1.0, 0.9, 0.7).lerp(color, 0.3), 16.0)
 			if shake.is_valid():
 				shake.call(1.0)
+			if on_final.is_valid():
+				on_final.call()
 	return fx

@@ -14,6 +14,7 @@ uniform bool use_uv = false;
 uniform float raw_scale = 100.0;     // les coordonnées brutes du modèle FBX sont ~100 fois trop petites ; son axe vertical est Z
 uniform float wave = 0.0;             // amplitude d'ondulation (foulard)
 uniform float wave_speed = 7.0;
+uniform vec2 lag = vec2(0.0);          // le bout du ruban reste en arrière quand elle accélère (SOR-04) ; en unités du modèle
 
 varying vec3 lp;
 varying vec2 uv_v;
@@ -25,6 +26,8 @@ void vertex() {
 		float t = UV.y;
 		VERTEX.x += sin(TIME * wave_speed + t * 7.0) * wave * t;
 		VERTEX.y += sin(TIME * wave_speed * 0.8 + t * 5.0 + 1.3) * wave * 0.6 * t;
+		VERTEX.x += lag.x * t * t;
+		VERTEX.y += lag.y * t * t;
 	}
 }
 

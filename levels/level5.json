@@ -1,0 +1,15 @@
+{
+    "name": "Niveau 5 — La route du phare",
+    "city": "ouidah",
+    "waves": [
+        { "time": 2.0,  "type": "feu_follet",   "count": 7, "x": 0.0,  "y": 3.0, "pattern": "sine",   "formation": "row" },
+        { "time": 6.0,  "type": "esprit_rouge", "count": 3, "x": 0.0,  "y": 1.0, "pattern": "hover",  "formation": "row" },
+        { "time": 10.0, "type": "feu_follet",   "count": 8, "x": -3.0, "y": 2.0, "pattern": "spiral" },
+        { "time": 14.0, "type": "feu_follet",   "count": 8, "x": 3.0,  "y": 2.0, "pattern": "spiral" },
+        { "time": 19.0, "type": "esprit_rouge", "count": 4, "x": 0.0,  "y": 2.0, "pattern": "zigzag", "formation": "row" },
+        { "time": 25.0, "type": "feu_follet",   "count": 8, "x": 0.0,  "y": 0.0, "pattern": "linear", "formation": "row" },
+        { "time": 30.0, "type": "esprit_rouge", "count": 4, "x": 0.0,  "y": 3.0, "pattern": "hover",  "formation": "row" },
+        { "time": 36.0, "type": "feu_follet",   "count": 9, "x": 0.0,  "y": 1.0, "pattern": "sine",   "formation": "row" },
+        { "time": 43.0, "type": "boss",         "count": 1, "x": 0.0,  "y": 2.0, "pattern": "hover",  "boss": "ouidah" }
+    ]
+}

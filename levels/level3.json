@@ -1,0 +1,15 @@
+{
+    "name": "Niveau 3 — Le pont de la lagune",
+    "city": "porto_novo",
+    "waves": [
+        { "time": 2.0,  "type": "feu_follet",   "count": 5, "x": 0.0,  "y": 3.0, "pattern": "sine",   "formation": "row" },
+        { "time": 5.5,  "type": "esprit_rouge", "count": 2, "x": 0.0,  "y": 1.0, "pattern": "hover",  "formation": "row" },
+        { "time": 9.0,  "type": "feu_follet",   "count": 6, "x": -3.0, "y": 2.0, "pattern": "zigzag" },
+        { "time": 12.0, "type": "feu_follet",   "count": 6, "x": 3.0,  "y": 0.0, "pattern": "zigzag" },
+        { "time": 16.0, "type": "esprit_rouge", "count": 3, "x": 0.0,  "y": 2.0, "pattern": "hover",  "formation": "row" },
+        { "time": 20.0, "type": "feu_follet",   "count": 7, "x": 0.0,  "y": 4.0, "pattern": "spiral" },
+        { "time": 25.0, "type": "esprit_rouge", "count": 3, "x": 0.0,  "y": 1.0, "pattern": "sine",   "formation": "row" },
+        { "time": 30.0, "type": "feu_follet",   "count": 7, "x": 0.0,  "y": 0.0, "pattern": "linear", "formation": "row" },
+        { "time": 38.0, "type": "boss",         "count": 1, "x": 0.0,  "y": 2.0, "pattern": "hover",  "boss": "porto_novo" }
+    ]
+}

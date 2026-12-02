@@ -1,8 +1,10 @@
 # Aku — la sorcière de Cotonou
 
 Un rail shooter en 3D, fait avec **Godot 4.7**.
-La nuit, une sorcière sur son balai file au-dessus d'une avenue de Cotonou et combat les esprits
-qui surgissent du fond de la brume. La caméra est derrière elle.
+La nuit, une sorcière sur son balai file au-dessus d'une avenue et combat les esprits qui surgissent
+du fond de la brume. La caméra est derrière elle. La campagne traverse six niveaux et cinq villes du
+Bénin — Cotonou (niveaux 1 et 2), Porto-Novo, Parakou, Ouidah puis Abomey — chacune avec son ambiance
+(ciel, lumières, monument) et son grand esprit, qui attaque selon son propre algorithme (CONT-01/02).
 
 ## Lancer le jeu
 
@@ -21,7 +23,7 @@ Au démarrage, **un premier menu** demande comment tu veux jouer (Haut/Bas pour 
 | Activer le bouclier (quand on en a ramassé un) | E | E | clic droit |
 | Changer de vue : 3D (derrière la sorcière) ou 2D (de côté, façon R-Type) | P | P | P |
 
-Dans les trois modes : Entrée commence / rejoue, Échap quitte. Les menus se parcourent avec les flèches ou Z / S.
+Dans les trois modes : Entrée commence / rejoue ; **Échap met en pause pendant la partie** (voir « Pause et options ») et quitte depuis les menus de départ et de fin. Les menus se parcourent avec les flèches ou Z / S, **ou à la souris** (survoler une ligne la choisit, un clic gauche la valide, on peut aussi cliquer « Entrée pour commencer / rejouer »).
 Après la mort ou la victoire, Entrée ne rejoue qu'au bout de 1,5 s (en mode ZQSD, c'est aussi la touche de tir : on ne veut pas sauter l'écran de fin sans le voir).
 
 Le **second menu** propose trois tailles d'écran : **grande fenêtre** (1800 × 1200), **plein écran** ou **mini fenêtre** (960 × 540).
@@ -49,12 +51,17 @@ Le découpage reprend celui de notre R-Type :
 | `levels/*.json` | vagues d'esprits de chaque niveau | `assets/levels/*.json` |
 | `scripts/game.gd` | états, niveaux, collisions, santé, score | `LevelSystem`, `CollisionSystem`, `HealthSystem` |
 | `scripts/witch.gd` | la sorcière : vol, sorts, charge | `PlayerControlSystem`, `ShootingSystem` |
-| `scripts/enemy.gd`, `spirit.gd`, `boss.gd` | les esprits et le boss | entités Bydos / boss |
-| `scripts/city.gd` | l'avenue de Cotonou qui défile vers la caméra | `Starfield` |
+| `scripts/enemy.gd`, `spirit.gd`, `boss.gd`, `boss_*.gd` | les esprits et les cinq boss (un par ville, `boss.gd` = Cotonou, chaque `boss_*.gd` hérite de lui et change de modèle et d'algorithme) | entités Bydos / boss |
+| `scripts/city.gd` | l'avenue qui défile vers la caméra, habillée pour chaque ville (`City.THEMES`, `set_theme`) | `Starfield` |
 | `scripts/hud.gd`, `scripts/hud_*.gd` | le HUD de jeu : un fichier par élément (score, vies, bonus, orbe, bouclier, boss, titres, messages) | `HudWidgets` |
+| `scripts/settings.gd`, `scripts/records.gd` | les réglages du joueur et le meilleur score (fichiers `user://`) | — |
+| `scripts/post_fx.gd`, `scripts/speed_fx.gd`, `scripts/ground_shadow.gd`, `scripts/warmup.gd` | post-traitement plein écran, traits de vitesse et traînée, ombre de la sorcière, pré-chauffage des shaders (voir « L'image ») | — |
+| `scripts/pause_input.gd` | écoute Échap et les touches de la pause même quand le jeu est en pause | — |
 
 Le décor, la sorcière et les esprits sont de vrais modèles 3D libres de droits (CC0), voir ci-dessous.
-Seuls les sorts, les bonus, le balai, le chapeau, le foulard et le monument de l'Étoile Rouge sont construits en code.
+Seuls les sorts, les bonus, le balai, le chapeau, le foulard et les monuments des cinq villes (tous inventés, pour rester
+neutres : l'Étoile Rouge à Cotonou, un baobab à Porto-Novo, une tour-horloge à Parakou, un phare à Ouidah, un pan de mur
+royal à Abomey) sont construits en code.
 
 ## Modèles 3D
 
@@ -62,9 +69,9 @@ Tous viennent de packs CC0 (domaine public) ; les auteurs et les liens sont dans
 
 | Quoi | Modèle |
 |---|---|
-| La sorcière | une femme animée (Quaternius), à la **peau foncée**, en **robe wax** (motif de cercles, fait par `shaders/wax.gdshader`). Chapeau pointu noir et or, foulard wax qui flotte, balai à lueur violette, et son **chat noir** aux yeux verts. En vol elle est assise sur le balai ; à pied elle court, le balai dans le dos. Elle mesure 1,72 m sans le chapeau |
+| La sorcière | une femme animée (Quaternius), à la **peau foncée**, en **robe wax** (motif de cercles, fait par `shaders/wax.gdshader`). Chapeau pointu noir et or, foulard wax qui flotte, balai à lueur violette, et son **chat noir** aux yeux verts. En vol elle est penchée sur le balai, les mains sur le manche ; à pied elle court, le balai dans le dos. Elle mesure 1,72 m sans le chapeau |
 | Les feux follets | un crâne flottant, à la lueur verte |
-| Les esprits rouges et le boss | des squelettes (guerrier, mage) à la lueur rouge ou bleue |
+| Les esprits rouges et les cinq boss | les mêmes squelettes (guerrier, mage), chacun à sa propre lueur ; Abomey convoque en plus deux petits squelettes-mineurs pour sa garde |
 | La ville | immeubles, voitures, lampadaires (KayKit) et palmiers (Fábio S.C.) ; les fenêtres s'allument la nuit |
 
 Les outils pour retoucher ou vérifier tout ça sont dans `tools/` :
@@ -74,6 +81,7 @@ godot-4 --headless --path . --script res://tools/make_palettes.gd      # refait 
 godot-4 --path . --script res://tools/preview_look.gd                  # la sorcière : assise, de côté, de dos, à pied
 godot-4 --path . --script res://tools/preview_spirits.gd               # les esprits de face
 godot-4 --path . --script res://tools/preview_assets.gd                # tous les modèles côte à côte
+godot-4 --path . --resolution 1280x720 --script res://tools/perf_probe.gd -- --autoplay --level=1 --time=8 --power=4 --secs=12   # images/s, appels de dessin, saccades (HITCH)
 godot-4 --path . --resolution 1800x1000 --script res://tools/preview_menu.gd -- capture.png titre 2   # les écrans du menu (commandes, ecran, titre, gameover ou victoire ; mode 0, 1 ou 2)
 ```
 
@@ -132,6 +140,29 @@ Les bonus actifs s'affichent sous les vies, avec leur niveau, et le bouclier en 
 Plus la sorcière est puissante, plus le boss a de vie (+30 % par niveau de bonus), pour que le combat reste un défi.
 Tous les chiffres sont dans `scripts/config.gd` (chercher « Bonus lâchés par les esprits »).
 
+## Pause et options
+
+**Échap** pendant la partie met le jeu en pause (le temps, la sorcière et les esprits sont figés ; perdre le focus de la fenêtre met aussi en pause). Le menu de pause propose :
+*Reprendre*, *Commandes* (changer de mode sans relancer), *Taille de l'écran*, *Options* et *Quitter* ; Échap revient en arrière, ou reprend depuis le menu principal.
+Depuis l'écran titre, la touche **O** ouvre les mêmes options. Chaque ligne se change avec ← / → (ou Entrée / clic : valeur suivante), tout de suite et pour toujours
+(`user://aku_settings.cfg`, voir `scripts/settings.gd`) :
+
+| Option | Valeurs | Effet |
+|---|---|---|
+| Qualité | Basse / Normale / Haute | Basse : sans post-traitement ni effets de vitesse ; Haute : ombres de la lune sur les façades et anticrénelage 2× (≈ −28 % d'images/s en OpenGL) |
+| Secousse de la caméra | 0 à 100 % | force des tremblements |
+| Réduire les flashs | Non / Oui | éclairs et explosions moins forts, plus d'éclair blanc quand on est touchée, bords rouges ÷ 3 |
+| Réduire les mouvements | Non / Oui | plus de hit-stop, de ralenti, de traits de vitesse, de flou, de roulis ni d'élargissement du champ ; secousse à 30 % |
+| Taille de l'interface | 100 / 125 / 150 % | agrandit les plaques du HUD autour de leur coin |
+| Contraste élevé | Non / Oui | plaques presque opaques à bord blanc, halo blanc autour des boules ennemies |
+| Visée assistée | Non / Oui | les sorts se courbent un peu vers l'ennemi le plus proche de leur trajectoire |
+| Vitesse du jeu | 80 / 90 / 100 % | ralentit tout le jeu |
+| Vibration de la manette | Oui / Non | vibration quand on perd une vie |
+
+Les écrans de fin affichent le niveau atteint, les esprits vaincus et le **meilleur score** (`user://aku_best.cfg`) avec une bannière « Nouveau record ! » ; la victoire donne un rang de 1 à 3 chapeaux selon les vies restantes.
+Entre deux niveaux, un **bilan** (esprits vaincus, vies perdues, +1000 points sans coup reçu) reste 2,5 s, puis une bande de wax traverse l'écran.
+Les bonus ramassés envolent leur icône vers le HUD ; à partir de trois bonus (ou dans une fenêtre de moins de 1000 px) ils s'affichent en une rangée compacte d'icônes.
+
 ## Les menus
 
 Les écrans de départ et de fin (commandes, taille de l'écran, titre, GAME OVER, VICTOIRE) sont dans `scripts/menu.gd` (classe `Menu`, au-dessus du HUD ;
@@ -165,7 +196,8 @@ Les éléments sont ancrés aux coins, donc lisibles de 960 × 540 à 1800 × 10
 | en haut à gauche | le **score** (chiffres qui défilent) ; dessous les **vies** en petits chapeaux de sorcière (5 places, les vides sont en creux, la dernière clignote en rouge) ; dessous les **bonus** de puissance : une icône, des pastilles de niveau et « +N » (ou « MAX ») |
 | en bas à gauche | l'**orbe du sort chargé** : elle se remplit pendant qu'on maintient le tir, pulse et dit « PRÊT ! » |
 | en bas à droite | le **bouclier** : en réserve (médaillon qui pulse + la touche, « E » ou « Clic droit »), puis actif (anneau qui se vide, secondes restantes, clignote à la fin) |
-| en haut au centre | la **barre du boss** dans un cadre de bandes wax, avec son nom ; un morceau orange montre les dégâts récents. Dessous, le **titre du niveau**, puis les **messages** (deux au plus) |
+| en haut au centre | la **barre du boss** dans un cadre de bandes wax, avec son nom ; un morceau orange montre les dégâts récents. Dessous (ou tout en haut s'il n'y a pas de boss), le **titre du niveau**, une plaque compacte de 2 s |
+| en bas au centre | les **messages** (bonus ramassé, atterrissage, choc : deux au plus, un seul pendant le boss), en plaques de 20 px qui ne recouvrent plus la zone du boss |
 
 Les motifs sont profanes : le wax (les cercles de la robe de la sorcière), la couture pointillée et les aplats des tissus appliqués,
 et un filet vert / jaune / rouge, les couleurs pan-africaines du drapeau du Bénin. Les couleurs communes sont dans `scripts/ui_style.gd`.
@@ -177,6 +209,63 @@ godot-4 --path . --resolution 1280x720 --script res://tools/preview_hud.gd -- ca
 
 L'interface de `scripts/hud.gd` : `update_stats(score, vies, charge, boss)` à chaque image, `set_power(witch.power)`, `set_shield(en_réserve, secondes, touche)`,
 `toast(texte, couleur, genre_de_bonus)` (le genre est facultatif : il ajoute l'icône) et `flash(titre)`. `set_bonuses(texte)` garde l'ancien résumé en texte dans `bonus_summary`.
+
+## L'image : la nuit, le post-traitement, la lumière
+
+Tout est fait en code et en shaders, valable en rendu Compatibility (OpenGL) comme en Forward+.
+
+| Quoi | Où | Ce que ça fait |
+|---|---|---|
+| Étalonnage de nuit | `City._build_environment`, `shaders/city_night.gdshader` | contraste un peu plus fort, couleurs moins saturées, façades assombries et bleuies, brume plus proche et plus violette, bloom plus net : les lampadaires et les fenêtres ressortent |
+| Post-traitement | `scripts/post_fx.gd`, `shaders/post_fx.gdshader` | un seul shader plein écran **sous** le HUD et les menus : vignette, aberration chromatique légère, grain d'un 255e contre les bandes du ciel ; il porte aussi (par uniforms) les bords rouges de dégâts, le flou de vitesse, l'éclair, la désaturation et l'onde de choc. Coupé en qualité 1 |
+| Ciel | `City._build_sky`, `shaders/sky_*.gdshader` | lune avec « mers » et halo, étoiles de plusieurs teintes qui scintillent, dôme de lumière orangé derrière les toits |
+| Route | `shaders/street_pool.gdshader`, `shaders/road_asphalt.gdshader` | une flaque de lumière chaude et un reflet allongé sous chaque lampadaire ; asphalte bleuté au bruit doux qui défile avec la ville |
+| Ombre de la sorcière | `scripts/ground_shadow.gd` | une tache sombre sur la route, portée **vers l'avant** (la caméra est trop près pour voir le point juste en dessous) ; elle s'étale et pâlit quand la sorcière monte |
+| Contour | `shaders/outline.gdshader`, `WitchLook.outline()` | fin liseré chaud autour de la peau, des cheveux, des chaussures et du chapeau, plus une lumière de bord froide : la silhouette se détache des façades sombres |
+| Boules des esprits | `Shot._build_curse` | halo sombre, cœur blanc-vert, quatre pointes qui tournent, taille minimale à distance et disparition tout près de la caméra |
+| Pré-chauffage | `scripts/warmup.gd` | au lancement, sous un rideau noir de quelques images, tous les effets, sorts, esprits, bonus et éléments du HUD sont dessinés une fois : le rendu OpenGL compile ses shaders à la première apparition (saccades de 50 à 500 ms sinon) |
+| Réglages | `scripts/settings.gd` | `Settings` : secousse, flashs, mouvement, qualité, taille et contraste du HUD, visée assistée, vitesse, conseils déjà vus ; lus dans `user://aku_settings.cfg` (rien n'est lu sans fenêtre ni en mode capture) |
+
+## Le toucher : inertie, caméra, retours
+
+La sorcière a de l'**inertie** : elle atteint sa vitesse en ≈ 0,14 s et s'arrête en ≈ 0,11 s (`GameConfig.ACCEL`, `DECEL`). Elle n'atterrit que si elle reste sous le
+seuil 0,15 s (`LAND_DELAY`) ; un appui sur « haut » juste avant de toucher le sol déclenche quand même le saut.
+
+| Quand | Ce qu'on voit | Où |
+|---|---|---|
+| sort chargé prêt, vitesse, sort chargé tiré | le champ de la caméra s'élargit puis revient ; la caméra reprend 12 % du roulis de la sorcière et regarde un peu en avance | `Game._follow_camera`, `GameConfig.FOV_*` |
+| un coup reçu | bords rouges qui s'éteignent en 0,45 s, aberration ×3 (0,15 s), éclair blanc de 40 ms, caméra poussée dans le sens du coup, hit-stop de 90 ms, vibration de la manette ; à 1 vie : bords rouges doux qui pulsent, cadre des vies qui tremble, message « DERNIÈRE VIE ! » | `PostFx.hurt`, `set_low_life` |
+| la mort | ralenti à 35 % pendant 0,8 s et image qui se grise derrière l'écran GAME OVER | `Game.slowmo`, `PostFx.start_death` |
+| un esprit vaincu | son score flotte à l'endroit du kill ; hit-stop de 50 ms pour un esprit rouge ; un sort chargé qui touche arrête le temps 70 ms | `HudPopups`, `Game.hitstop` |
+| un sort touche | petite croix blanche sur le viseur | `HudAim` |
+| un ennemi dans la ligne de tir | le viseur passe au blanc chaud et un crochet entoure l'ennemi ; pendant la charge, un anneau se resserre autour du viseur | `Game._update_aim` |
+| un esprit à moins de 12 m | un arc rouge autour du viseur | `HudAim` |
+| un tir ennemi hors de vue qui va te toucher | un chevron au bord de l'écran ; de petits triangles en haut pour les esprits qui arrivent | `HudThreats` |
+| un tir ennemi sur le bouclier | il est arrêté, avec un anneau bleu | `Game._absorb_shots` |
+| deux sorts qui s'annulent | « +10 » (et 10 points) | `GameConfig.CLASH_SCORE` |
+| vitesse | traits de vitesse, léger flou radial et traînée violette du balai (coupés par « Mouvements réduits ») | `SpeedFx` |
+
+Le hit-stop (`GameConfig.HITSTOP_*`) ne dure jamais plus de 120 ms, ne se cumule pas, n'existe pas dans les menus, et `Engine.time_scale` revient toujours à la vitesse normale
+(y compris quand on rejoue). Les réglages `Settings.shake`, `reduce_motion`, `reduce_flashes` et `aim_assist` (visée assistée : les sorts se courbent de 5°/s vers l'ennemi le plus proche)
+s'appliquent déjà ; leur écran d'options arrive au lot suivant.
+
+## La sorcière : posture et gestes
+
+En vol elle n'est plus « assise sur une chaise » : le buste est penché vers l'avant (≈ 14°), les mains tiennent le manche, les genoux sont pliés et les pieds posés sur le balai
+(`scripts/witch_pose.gd` : un petit solveur à deux os maison, qui travaille en coordonnées du monde parce que le squelette FBX est à l'échelle ×100). Le balai relève sa proue de 8° et ses brins sont plus petits ;
+le chat noir (vraiment noir, yeux verts plus gros) est assis sur les brins. Elle porte des boucles d'oreilles dorées et des tresses sous le chapeau (en code, sans asset).
+
+| Quand | Ce qu'on voit | Où |
+|---|---|---|
+| elle se déplace | roulis à ressort (≈ 33° au virage maximum, retombe en moins d'une demi-seconde), lacet, buste qui se penche à l'opposé du roulis, chapeau qui se penche (la pointe en retard), bout du foulard qui reste en arrière | `Witch._update_banking`, `_update_actions` |
+| un sort | le balai et les mains reculent, le chapeau sursaute, le chat se baisse ; sort chargé : recul plus fort | `Witch._recoil` |
+| elle charge | le buste se penche encore, le foulard ondule davantage | `WitchPose.lean` |
+| le bouclier s'active | les bras s'écartent 0,25 s | `Witch._spread_t` |
+| un choc en vol | un tonneau complet, des étincelles rouges, le chat fait le dos rond (la caméra ne roule pas avec) | `Witch.hurt` |
+| la mort | elle tourbillonne et tombe 0,6 s derrière l'écran GAME OVER, puis disparaît | `Witch.die` |
+| à pied | la caméra est un peu plus basse (on voit ses pieds), le tir joue le geste de lancer, l'atterrissage soulève de la poussière rouge et l'écrase un instant, le conseil de saut n'apparaît que les deux premières fois | `Game._follow_camera`, `Effects.dust` |
+
+Pour la regarder : `godot-4 --path . --script res://tools/preview_look.gd` (vues de côté, de dos, de trois quarts, à pied).
 
 ## Vue 2D (touche P)
 
@@ -199,7 +288,7 @@ Les effets s'additionnent à l'image et dépassent la luminosité maximale, donc
 | **Départ d'un sort** | un éclair et des étincelles au bout du balai |
 | **Sort qui touche un esprit** | éclair blanc, anneau, étincelles renvoyées vers la caméra, et l'esprit s'illumine un instant |
 | **Esprit vaincu** | éclair, boule de feu qui bouillonne puis se dissout, onde de choc, étincelles qui retombent, braises, fumée, et un flash de lumière sur les façades |
-| **Boss vaincu** | neuf explosions de plus en plus fortes autour de lui, puis un grand éclat |
+| **Boss vaincu** | neuf explosions de plus en plus fortes autour de lui (une toutes les 0,34 s, soit moins de 3 éclairs par seconde), puis un grand éclat joué au ralenti |
 | **Deux sorts qui s'annulent** | un éclat et une petite onde |
 | **Bonus ramassé** | une onde douce et des étincelles qui montent |
 | **Bouclier** | une bulle qui brille sur les bords, avec de l'énergie qui circule, et une onde à l'activation |
@@ -213,9 +302,10 @@ godot-4 --path . --resolution 1280x720 --script res://tools/preview_fx.gd -- /ho
 godot-4 --headless --path . --script res://tests/selftest_effects.gd   # les effets se fabriquent et se détruisent tout seuls
 ```
 
-## Ajouter une vague
+## Ajouter un niveau ou une vague
 
-Dans `levels/level1.json` :
+Chaque fichier de `levels/*.json` (listés dans `GameConfig.LEVELS`, dans l'ordre de la campagne) a un `"name"`, une `"city"`
+(une clé de `City.THEMES` : `cotonou`, `porto_novo`, `parakou`, `ouidah` ou `abomey`) et ses `"waves"`. Dans `levels/level1.json` :
 
 ```json
 { "time": 12.0, "type": "esprit_rouge", "count": 3, "x": 0.0, "y": 2.0, "pattern": "hover", "formation": "row" }
@@ -228,15 +318,27 @@ Dans `levels/level1.json` :
 - `pattern` : `linear` (tout droit), `sine` (vague gauche-droite), `zigzag` (haut-bas), `spiral` (en cercle), `hover` (s'arrête devant la sorcière pour tirer, puis fonce).
 - `formation` : `column` (l'un derrière l'autre, par défaut) ou `row` (côte à côte).
 
+Une vague `"boss"` est toujours la dernière du niveau, et porte en plus un champ `"boss"` (une clé de `GameConfig.BOSS_DATA` et de
+`game.gd` : `BOSS_CLASSES`) qui choisit son nom, sa vie, sa taille, son modèle et son algorithme d'attaque :
+
+```json
+{ "time": 38.0, "type": "boss", "count": 1, "x": 0.0, "y": 2.0, "pattern": "hover", "boss": "porto_novo" }
+```
+
 ## Mode test
 
 Le jeu peut jouer tout seul et enregistrer une capture d'écran :
 
 ```bash
-godot-4 --path . -- --screenshot=$HOME/capture.png --level=2 --time=36 --delay=8
+godot-4 --path . -- --screenshot=$HOME/capture.png --level=2 --time=31 --delay=7
 ```
 
-`--level` et `--time` démarrent directement à un endroit du jeu (ici, le boss).
+`--level` et `--time` démarrent directement à un endroit du jeu (ici, le boss de Cotonou : il arrive à **32 s** du niveau 2,
+donc `--time=31`). Avec `--level=6 --time=50`, la vague du boss d'Abomey (dernier niveau) est sautée et on tombe directement
+sur VICTOIRE.
+`--quality=1|2|3` force la qualité (1 : sans post-traitement ; 2 : normal ; 3 : haut), pour comparer ou mesurer.
+Le jeu choisit lui-même son moteur de rendu (Forward+ si la carte graphique gère Vulkan, sinon Compatibility/OpenGL) ;
+pour forcer le rendu OpenGL, qui est le plus exigeant pour les effets : `godot-4 --rendering-method gl_compatibility --path . ...`.
 `--view=2d` démarre en vue de côté. `--power=3` démarre avec tous les bonus cumulables au niveau 3.
 `--drop-all` fait lâcher un bonus à chaque esprit vaincu. `--run` démarre avec la sorcière à pied.
 `--no-fire` empêche le pilote automatique de tirer (pour regarder les esprits arriver).
@@ -248,6 +350,16 @@ godot-4 --headless --path . --script res://tests/selftest_run.gd          # atte
 godot-4 --headless --path . --script res://tests/selftest_screen_menu.gd  # les menus de départ, le titre, GAME OVER et VICTOIRE
 godot-4 --headless --path . --script res://tests/selftest_controls.gd     # ZQSD, flèches, souris, bouclier en réserve
 godot-4 --headless --path . --script res://tests/selftest_shield.gd       # le bouclier ramassé puis activé en jeu
+godot-4 --headless --path . --script res://tests/selftest_effects.gd      # les effets se fabriquent et se détruisent tout seuls
+godot-4 --headless --path . --script res://tests/selftest_obstacles.gd    # collisions, saut
+godot-4 --headless --path . --script res://tests/selftest_hud_fit.gd      # chaque texte du HUD tient dans sa place (trois modes de commandes)
+godot-4 --headless --path . --script res://tests/selftest_settings.gd     # les réglages du joueur (lecture, écriture, bornes)
+godot-4 --headless --path . --script res://tests/selftest_feel.gd         # inertie, atterrissage, hit-stop, caméra, dégâts, scores flottants
+godot-4 --headless --path . --script res://tests/selftest_pause.gd        # Échap = pause, options, reprise, perte du focus
+godot-4 --headless --path . --script res://tests/selftest_menu_mouse.gd   # la souris dans les menus (survol, clic)
+godot-4 --headless --path . --script res://tests/selftest_levels.gd       # les niveaux JSON (types, dates, ville et boss connus, un par niveau)
+godot-4 --headless --path . --script res://tests/selftest_endings.gd      # bilan de niveau, écrans de fin, record, rang
+godot-4 --headless --path . --script res://tests/selftest_pose.gd         # posture de vol, roulis, tonneau, mort, geste de lancer
 godot-4 --headless --path . --script res://tests/selftest_restart.gd 2>&1 | grep -c ERROR   # rejouer : doit afficher 0
 ```
 Le Godot installé par snap ne peut pas écrire dans `/tmp` : enregistre la capture dans ton dossier personnel.

@@ -117,13 +117,17 @@ const ENEMY_SHOT_SPEED := 30.0
 const ENEMY_SHOT_RADIUS := 0.45
 const SHOT_CANCEL_MARGIN := 0.7         ## Marge pour qu'un sort annule facilement une boule d'esprit.
 
-# Boss : un seul, lancé par la dernière vague du dernier niveau.
-const BOSS_NAME := "L'Esprit du Lac Nokoué"
-const BOSS_HEALTH := 60
-const BOSS_SCORE := 2000
-const BOSS_SCALE := 3.0
+# Boss : un par niveau, lancé par sa dernière vague (CONT-02). Chaque ville a le sien (nom, vie, score,
+# taille), choisi par le champ "boss" de cette vague ; voir game.gd : BOSS_CLASSES et boss_*.gd pour l'algorithme.
 const BOSS_HOVER_Z := -26.0
 const BOSS_ENTER_SPEED := 25.0
+const BOSS_DATA := {
+	"cotonou": {"name": "L'Esprit du Lac Nokoué", "health": 60, "score": 2000, "scale": 3.0},
+	"porto_novo": {"name": "L'Esprit du Lagon", "health": 70, "score": 2200, "scale": 2.8},
+	"parakou": {"name": "L'Esprit du Carrefour", "health": 85, "score": 2400, "scale": 3.0},
+	"ouidah": {"name": "L'Esprit du Phare", "health": 95, "score": 2600, "scale": 3.1},
+	"abomey": {"name": "L'Esprit du Palais", "health": 100, "score": 2900, "scale": 3.2},
+}
 
 # Apparition et disparition des entités.
 const SPAWN_Z := -130.0
@@ -131,5 +135,70 @@ const WAVE_SPACING := 9.0               ## Écart entre les esprits d'une colonn
 const ROW_SPACING := 3.5                ## Écart entre les esprits d'une ligne (côte à côte).
 const DESPAWN_Z := 14.0                 ## Derrière la caméra : l'entité disparaît.
 
-# Campagne : fichiers de niveaux, dans l'ordre.
-const LEVELS := ["res://levels/level1.json", "res://levels/level2.json"]
+# Campagne : fichiers de niveaux, dans l'ordre. Cotonou (1 et 2), puis Porto-Novo, Parakou, Ouidah et Abomey
+# (CONT-01/02) : chacun a sa ville (City.THEMES) et son boss (BOSS_DATA).
+const LEVELS := [
+	"res://levels/level1.json", "res://levels/level2.json", "res://levels/level3.json",
+	"res://levels/level4.json", "res://levels/level5.json", "res://levels/level6.json",
+]
+
+# --- Le toucher (lot 2 : JEU-01, JEU-02, FX-01 à FX-03, HUD-03 à HUD-06) ------------------------------
+# Inertie de la sorcière (JEU-01) : elle accélère et s'arrête en une fraction de seconde au lieu d'être instantanée.
+const ACCEL := 70.0                     ## Accélération (m/s²) : 10 m/s atteints en ≈ 0,14 s.
+const DECEL := 90.0                     ## Freinage (m/s²) : arrêt en ≈ 0,11 s.
+const JUMP_BUFFER_TIME := 0.1           ## Un appui sur « haut » juste avant de toucher le sol déclenche quand même le saut.
+const LAND_DELAY := 0.15                ## Il faut rester sous le seuil d'atterrissage ce temps-là pour atterrir (pas d'atterrissage par accident).
+const LAND_WARNING_MARGIN := 0.8        ## Au-dessus du seuil de cette marge, l'ombre au sol clignote pour prévenir.
+
+# Caméra dynamique (JEU-02).
+const FOV_CHARGE := 3.0                 ## Degrés de champ en plus quand le sort chargé est prêt.
+const FOV_CHARGED_SHOT := 5.0           ## Coup de champ à la sortie d'un sort chargé.
+const FOV_SPEED_PER_LEVEL := 0.75       ## Degrés par niveau du bonus Vitesse.
+const FOV_RETURN := 8.0                 ## Vitesse de retour du champ (exponentielle).
+const CAMERA_ROLL_FOLLOW := 0.12        ## Part du roulis de la sorcière que la caméra reprend.
+const CAMERA_LOOK_AHEAD := 0.05         ## Mètres de regard en avance par m/s de vitesse latérale.
+const SHAKE_NOISE_FREQUENCY := 18.0     ## Fréquence du bruit de la secousse (Hz).
+const SHAKE_PUSH := 0.35                ## Poussée de la caméra dans le sens du coup reçu (mètres).
+
+# Hit-stop et ralenti (FX-03).
+const HITSTOP_ENABLED := true
+const HITSTOP_MAX := 0.12               ## Jamais plus de 120 ms d'arrêt d'un coup.
+const HITSTOP_SCALE := 0.05             ## Échelle de temps pendant le hit-stop.
+const HITSTOP_KILL := 0.05              ## Mort d'un esprit rouge.
+const HITSTOP_CHARGED := 0.07           ## Sort chargé qui touche.
+const HITSTOP_HURT := 0.09              ## Vie perdue.
+const SLOWMO_DEATH_SCALE := 0.35        ## Ralenti de la mort (et de la dernière explosion du boss).
+const SLOWMO_DEATH_TIME := 0.8          ## … pendant ce temps (en secondes réelles).
+
+# Dégâts à l'écran (FX-02) et vie faible (HUD-04).
+const HURT_FADE_TIME := 0.45            ## Les bords rouges s'éteignent en ce temps.
+const HURT_ABERRATION_BOOST := 3.0      ## L'aberration chromatique est multipliée par ça …
+const HURT_ABERRATION_TIME := 0.15      ## … pendant ce temps.
+const HURT_FLASH := 0.25                ## Éclair blanc (opacité), 40 ms.
+const LOW_LIFE_VIGNETTE := Vector2(0.12, 0.25)   ## Bords rouges de la vie faible : minimum et maximum, à 1 Hz.
+const DEATH_DESATURATE_TIME := 0.8      ## La mort grise l'image en ce temps.
+
+# Vitesse (FX-01).
+const SPEED_LINES := 40                 ## Nombre de traits de vitesse.
+const SPEED_LINES_SPEED := 1.6          ## Ils défilent à SCROLL_SPEED fois ça.
+const TRAIL_POINTS := 24                ## Segments de la traînée du balai.
+const TRAIL_TIME := 0.5                 ## Durée de vie de la traînée (secondes).
+
+# Retours d'information (HUD-03, JEU-03, JEU-04, HUD-06).
+const POPUP_POOL := 12                  ## Scores flottants simultanés au maximum.
+const CLASH_SCORE := 10                 ## Points quand un sort annule une boule d'esprit.
+const AIM_LOCK_MARGIN := 0.8            ## Marge (m) autour d'un ennemi pour que le viseur « verrouille ».
+const AIM_ASSIST_RATE := 5.0            ## Visée assistée : degrés par seconde dont un sort se courbe vers l'ennemi.
+const AIM_ASSIST_REACH := 1.5           ## … si l'ennemi est à moins de ça (m) du tracé.
+const THREAT_TIME := 0.8                ## Un tir ennemi qui touchera dans moins de ce temps est signalé au bord de l'écran.
+const THREAT_MAX := 6                   ## Chevrons de danger au maximum.
+const DANGER_RANGE := 12.0              ## Un esprit plus près que ça : arc de danger autour du viseur.
+
+# --- Pause, options, menus, bilans (lot 3) ----------------------------------------------------------------
+const RECAP_TIME := 2.5                 ## Le bilan de fin de niveau reste affiché ce temps-là (HUD-07) …
+const SWEEP_TIME := 0.5                 ## … puis une bande de wax traverse l'écran pendant ce temps.
+const PERFECT_BONUS := 1000             ## Points si on termine un niveau sans coup reçu.
+
+# --- La sorcière (lot 4) ----------------------------------------------------------------------------------
+const RUN_CAMERA_LIFT := -0.5           ## À pied, la caméra change de hauteur de ça (mètres) : plus BAS, pour que les pieds ne soient plus coupés par le bas de l'écran (SOR-07).
+const RUN_LOOK_DROP := 0.0              ## … et son point de visée descend de ça (0 : inutile). Le rapport proposait +0,6 m (plus haut) et un regard 0,5 m plus bas : mesuré, cela éloigne encore les pieds du cadre.

@@ -1,10 +1,16 @@
 class_name Boss
 extends Enemy
-## L'Esprit du Lac Nokoué : un grand squelette-mage spectral. Il surgit du fond de l'avenue,
-## flotte devant la sorcière, et tire alternativement des gerbes visées et des cercles de boules.
-## Modèle CC0 (voir assets/CREDITS.md).
+## Un grand esprit spectral, un par ville (CONT-02) : il surgit du fond de l'avenue, flotte devant la sorcière,
+## et attaque selon un algorithme propre à sa ville (voir game.gd : BOSS_CLASSES). Cette classe est celle de
+## Cotonou, l'Esprit du Lac Nokoué, un squelette-mage ; les quatre autres (boss_porto_novo.gd, boss_parakou.gd,
+## boss_ouidah.gd, boss_abomey.gd) en héritent et ne changent que le modèle (`_build`) et l'attaque (`_attack`).
+## Modèles CC0 (voir assets/CREDITS.md).
 
 const MODEL := "res://assets/models/characters/Skeleton_Mage.glb"
+
+var kind_id := "cotonou"
+var my_scale := 3.0
+var display_name := "L'Esprit du Lac Nokoué"   ## Lu par hud_boss.gd (le nom sur la barre de vie).
 
 var _elapsed := 0.0
 var _fire_timer := 2.5
@@ -15,16 +21,21 @@ var _orbs: Node3D
 var _ring: MeshInstance3D
 
 
-func setup(p_game, y: float) -> void:
+## `kind` : une clé de GameConfig.BOSS_DATA (nom, vie, score, taille de base).
+func setup(p_game, y: float, kind := "cotonou") -> void:
 	game = p_game
+	kind_id = kind
 	add_to_group("enemies")
-	health = GameConfig.BOSS_HEALTH
+	var data: Dictionary = GameConfig.BOSS_DATA.get(kind, GameConfig.BOSS_DATA["cotonou"])
+	health = int(data["health"])
 	max_health = health
-	radius = 2.6 * GameConfig.BOSS_SCALE
-	score = GameConfig.BOSS_SCORE
+	score = int(data["score"])
+	my_scale = float(data["scale"])
+	display_name = str(data["name"])
+	radius = 2.6 * my_scale
 	color = Color(0.3, 0.85, 1.0)
 	position = Vector3(0.0, y, game.spawn_z() - 30.0)
-	scale = Vector3.ONE * GameConfig.BOSS_SCALE
+	scale = Vector3.ONE * my_scale
 	_build()
 
 
@@ -60,14 +71,14 @@ func _physics_process(delta: float) -> void:
 	_elapsed += delta
 	# En vue 2D l'écran est bien plus petit : le boss y est réduit à 30 % (son corps et sa zone de touche).
 	var k := 0.3 if game.side_view else 1.0
-	scale = Vector3.ONE * GameConfig.BOSS_SCALE * k
-	radius = 2.6 * GameConfig.BOSS_SCALE * k
+	scale = Vector3.ONE * my_scale * k
+	radius = 2.6 * my_scale * k
 	var hover_z: float = game.boss_hover_z()
-	position.z = move_toward(position.z, hover_z, GameConfig.BOSS_ENTER_SPEED * delta)
-	position.x = 6.0 * sin(_elapsed * 0.45)
-	position.y = (-0.2 + 0.9 * sin(_elapsed * 0.7)) if game.side_view else (2.5 + 3.0 * sin(_elapsed * 0.7))
-	_orbs.rotation.z += delta * 1.2
-	_ring.rotation.y += delta * 0.8
+	_move(delta, hover_z)
+	if _orbs != null:
+		_orbs.rotation.z += delta * 1.2
+	if _ring != null:
+		_ring.rotation.y += delta * 0.8
 
 	_flash = maxf(_flash - delta * 5.0, 0.0)
 	for m in _glow:
@@ -75,13 +86,26 @@ func _physics_process(delta: float) -> void:
 
 	_fire_timer -= delta
 	if _fire_timer <= 0.0 and absf(position.z - hover_z) < 1.0:
-		var enraged := health < max_health / 2
-		_fire_timer = 0.8 if enraged else 1.3
-		_volley += 1
-		if _volley % 3 == 0:
-			game.enemy_ring(position, 14 if enraged else 10)
-		else:
-			game.enemy_spread(position, 5 if enraged else 3, 0.12)
+		_attack(health < max_health / 2)
+
+
+## Le déplacement par défaut : il approche jusqu'à sa position de combat puis se balance devant la sorcière.
+## Les sous-classes qui changent de position pendant le combat (une charge, par exemple) le redéfinissent.
+func _move(delta: float, hover_z: float) -> void:
+	position.z = move_toward(position.z, hover_z, GameConfig.BOSS_ENTER_SPEED * delta)
+	position.x = 6.0 * sin(_elapsed * 0.45)
+	position.y = (-0.2 + 0.9 * sin(_elapsed * 0.7)) if game.side_view else (2.5 + 3.0 * sin(_elapsed * 0.7))
+
+
+## L'algorithme d'attaque de Cotonou : gerbes visées et couronnes de boules en alternance, qui s'accélèrent
+## quand il est enragé (moins de la moitié de sa vie). Chaque sous-classe définit son propre algorithme.
+func _attack(enraged: bool) -> void:
+	_fire_timer = 0.8 if enraged else 1.3
+	_volley += 1
+	if _volley % 3 == 0:
+		game.enemy_ring(position, 14 if enraged else 10)
+	else:
+		game.enemy_spread(position, 5 if enraged else 3, 0.12)
 
 
 func _on_damaged() -> void:

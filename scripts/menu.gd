@@ -16,9 +16,13 @@ extends CanvasLayer
 
 const LOGO_TITLE := "AKU"                 ## Ce titre-là s'affiche en logo ; tout autre titre, en gros texte.
 const BAND_HEIGHT := 44.0
-const TAGLINE := "La nuit tombe sur l'avenue… les spectres sortent de la brume."
+const TAGLINE := "La nuit tombe sur l'avenue… les esprits sortent de la brume."
 const INTRO_TIME := 0.4
 const SCORE_COUNT_TIME := 1.0
+
+signal row_hovered(index: int)            ## La souris passe sur une ligne du menu (MEN-03).
+signal row_clicked(index: int)            ## Clic gauche sur une ligne.
+signal prompt_clicked                     ## Clic sur l'invite « Entrée pour commencer / rejouer ».
 
 enum Mood { NIGHT, DEFEAT, VICTORY }       ## L'ambiance du voile : nuit normale, défaite (rougeoyante), victoire (dorée).
 
@@ -39,6 +43,9 @@ var _rows_box: VBoxContainer
 var _help_box: VBoxContainer
 var _score_box: VBoxContainer
 var _score_value: Label
+var _stats_label: Label
+var _record_label: Label
+var _rank: MenuRank
 var _prompt: HBoxContainer
 var _prompt_label: Label
 var _prompt_discs: Array[MenuDisc] = []
@@ -138,14 +145,25 @@ func _build() -> void:
 	var score_caption := _label(22, UiStyle.TEXT_DIM, _score_box, 4)
 	score_caption.text = "Score"
 	score_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_score_value = _label(66, UiStyle.WAX_YELLOW, _score_box, 8)
+	_score_value = _label(56, UiStyle.WAX_YELLOW, _score_box, 8)
 	_score_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_score_value.text = "000000"
+	_stats_label = _label(20, UiStyle.TEXT_DIM, _score_box, 4)
+	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_record_label = _label(26, UiStyle.WAX_YELLOW, _score_box, 6)
+	_record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_record_label.pivot_offset = Vector2(260.0, 18.0)
+	_rank = MenuRank.new()
+	_score_box.add_child(_rank)
 
 	_prompt = HBoxContainer.new()
 	_prompt.add_theme_constant_override("separation", 16)
 	_prompt.alignment = BoxContainer.ALIGNMENT_CENTER
-	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt.mouse_filter = Control.MOUSE_FILTER_STOP          # on peut cliquer sur l'invite (MEN-03)
+	_prompt.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_prompt.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _prompt.modulate.a > 0.5:
+			prompt_clicked.emit())
 	_column.add_child(_prompt)
 	for side in 2:
 		var disc := MenuDisc.new(32.0)
@@ -207,13 +225,19 @@ func _fit_panel() -> void:
 ## Un menu à choix : le titre (« AKU » devient le logo), une phrase d'accroche (sa première ligne en gros, les suivantes
 ## en petit sous le cadre), puis un choix par ligne ; le choix en cours porte le disque de wax.
 ## `details` : les commandes de chaque choix, séparées par au moins trois espaces (une étiquette par commande).
-func show_menu(title: String, subtitle: String, options: Array, new_selected: int, details: Array = []) -> void:
+func show_menu(title: String, subtitle: String, options: Array, new_selected: int, details: Array = [], compact := false) -> void:
 	var before := selected
 	var fresh := _begin("menu", [title, subtitle, options.size()], Mood.NIGHT)
 	selected = clampi(new_selected, 0, maxi(options.size() - 1, 0))
 	var lines := _lines(subtitle)
-	_set_header(title, 0.8)
+	if compact:                       # liste serrée (options) : pas d'accroche, la consigne passe en petit sous le cadre
+		lines = PackedStringArray(["", subtitle.strip_edges()])
+	_set_header(title, 0.8, 52 if compact else 72)
 	_set_texts(lines[0], "")
+	_rows_box.add_theme_constant_override("separation", 1 if compact else 8)
+	for style in [_row_on, _row_off]:
+		style.content_margin_top = 1.0 if compact else 5.0
+		style.content_margin_bottom = 1.0 if compact else 5.0
 	_show_content(_rows_box)
 	var has_details := details.size() > 0
 	_panel_wanted = 1140.0 if has_details else 760.0
@@ -228,6 +252,9 @@ func show_menu(title: String, subtitle: String, options: Array, new_selected: in
 		var on := i == selected
 		row.panel.add_theme_stylebox_override("panel", _row_on if on else _row_off)
 		row.name_label.text = options[i]
+		row.name_label.add_theme_font_size_override("font_size", 25 if compact else 32)
+		row.disc.custom_minimum_size = Vector2(30.0, 30.0) if compact else Vector2(42.0, 42.0)
+		row.disc.pivot_offset = row.disc.custom_minimum_size * 0.5
 		row.name_label.add_theme_color_override("font_color", UiStyle.ACCENT if on else UiStyle.TEXT_DIM)
 		row.name_label.custom_minimum_size.x = 240.0 if has_details else 0.0
 		row.name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if has_details else Control.SIZE_EXPAND_FILL
@@ -266,15 +293,17 @@ func show_message(title: String, subtitle := "") -> void:
 
 
 ## L'écran de défaite. `lock` : le temps pendant lequel Entrée ne rejoue pas encore (l'invite reste atténuée).
-func show_game_over(cause: String, score: int, lock := 0.0) -> void:
-	_show_ending("game_over", "GAME OVER", UiStyle.MENU_DEFEAT, cause, "Mais la nuit n'est pas finie : Cotonou compte sur toi.",
-			score, lock, Mood.DEFEAT)
+## `stats` (facultatif) : {"level", "levels", "kills", "best", "new_record"} pour les lignes de bilan et la bannière de record.
+func show_game_over(cause: String, score: int, lock := 0.0, stats := {}) -> void:
+	_show_ending("game_over", "GAME OVER", UiStyle.MENU_DEFEAT, cause, "Mais la nuit n'est pas finie : le Bénin compte sur toi.",
+			score, lock, Mood.DEFEAT, stats)
 
 
 ## L'écran de victoire.
-func show_victory(score: int, lock := 0.0) -> void:
-	_show_ending("victory", "VICTOIRE", UiStyle.WAX_YELLOW, "Les spectres ont quitté Cotonou.",
-			"Les lampadaires se rallument sur l'avenue. Bravo, Aku !", score, lock, Mood.VICTORY)
+## `stats` (facultatif) : comme pour GAME OVER, plus "rank" (1 à 3 chapeaux selon les vies qui restent).
+func show_victory(score: int, lock := 0.0, stats := {}) -> void:
+	_show_ending("victory", "VICTOIRE", UiStyle.WAX_YELLOW, "Les esprits ont quitté le Bénin, de Cotonou à Abomey.",
+			"Les lampadaires se rallument sur les avenues. Bravo, Aku !", score, lock, Mood.VICTORY, stats)
 
 
 ## Fait disparaître l'écran en fondu.
@@ -298,9 +327,10 @@ func is_showing() -> bool:
 
 # --- Détails des écrans ---------------------------------------------------------------
 
-func _show_ending(kind: String, title: String, color: Color, heading: String, tagline: String, score: int, lock: float, mood: int) -> void:
-	var fresh := _begin(kind, [title, score], mood)
-	_set_header(title, 1.0, 92, color)
+func _show_ending(kind: String, title: String, color: Color, heading: String, tagline: String, score: int, lock: float, mood: int,
+		stats := {}) -> void:
+	var fresh := _begin(kind, [title, score, stats], mood)
+	_set_header(title, 1.0, 80, color)
 	_set_texts(heading, tagline)
 	_show_content(_score_box)
 	_panel_wanted = 520.0
@@ -311,6 +341,29 @@ func _show_ending(kind: String, title: String, color: Color, heading: String, ta
 		_score_value.text = "%06d" % 0
 		_lock = lock
 	_score_value.add_theme_color_override("font_color", color)
+	# Bilan : niveau atteint, esprits vaincus, meilleur score ; bannière de record ; rang en chapeaux à la victoire.
+	var first: Array[String] = []
+	if stats.has("level"):
+		first.append("Niveau atteint : %d sur %d" % [int(stats["level"]), int(stats.get("levels", stats["level"]))])
+	if stats.has("kills"):
+		first.append("Esprits vaincus : %d" % int(stats["kills"]))
+	var lines: Array[String] = []
+	if not first.is_empty():
+		lines.append("   ·   ".join(first))
+	if stats.has("best"):
+		lines.append("Meilleur score : %06d" % maxi(int(stats["best"]), score))
+	_stats_label.text = "\n".join(lines)
+	_stats_label.visible = not lines.is_empty()
+	var record: bool = bool(stats.get("new_record", false))
+	_record_label.text = "Nouveau record !"
+	_record_label.visible = record
+	_rank.visible = kind == "victory" and stats.has("rank")
+	if _rank.visible:
+		_rank.set_rank(int(stats["rank"]))
+	if record and fresh:
+		_record_label.scale = Vector2(0.4, 0.4)
+		var tween := create_tween()
+		tween.tween_property(_record_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_set_prompt("Entrée pour rejouer", true)
 
 
@@ -381,8 +434,15 @@ func _lines(text: String) -> PackedStringArray:
 
 func _make_row() -> void:
 	var row := _Row.new()
+	var index := _rows.size()
 	row.panel = PanelContainer.new()
-	row.panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# La souris (MEN-03) : survoler une ligne la choisit, un clic gauche la valide. Le clavier reste inchangé.
+	row.panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.panel.mouse_entered.connect(func() -> void: row_hovered.emit(index))
+	row.panel.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			row_clicked.emit(index))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 16)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE

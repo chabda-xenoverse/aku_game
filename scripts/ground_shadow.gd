@@ -43,4 +43,8 @@ func _process(_delta: float) -> void:
 	visible = _witch.visible and h < MAX_HEIGHT
 	position = Vector3(_witch.position.x, GameConfig.GROUND_Y + LIFT, _witch.position.z - minf(h * FORWARD_PER_METER, MAX_FORWARD))
 	scale = Vector3.ONE * clampf(1.0 + h * 0.15, 1.0, 2.2)
-	_mat.set_shader_parameter("strength", BASE_ALPHA / (1.0 + 0.08 * h))
+	var strength := BASE_ALPHA / (1.0 + 0.08 * h)
+	# Elle approche du sol : l'ombre clignote pour prévenir qu'elle va atterrir (JEU-01).
+	if _witch.landing_warning():
+		strength *= 1.0 + 0.6 * sin(Time.get_ticks_msec() * 0.018)
+	_mat.set_shader_parameter("strength", strength)

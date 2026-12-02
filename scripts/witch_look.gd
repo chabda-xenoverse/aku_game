@@ -12,6 +12,7 @@ const SKIN := Color(0.27, 0.15, 0.09)
 const HAIR := Color(0.04, 0.03, 0.03)
 const OUTLINE_SHADER := "res://shaders/outline.gdshader"
 const OUTLINE_COLOR := Color(1.0, 0.85, 0.55)   ## Contour chaud de la silhouette (SOR-02)
+const BROOM_PITCH := 8.0       ## Inclinaison de la proue du balai vers le haut (degrés, SOR-01).
 const SEAT := 0.41             ## Hauteur du balai quand elle est assise dessus.
 const BROOM_Z := 0.2           ## Où le balai passe sous elle (assise, ses hanches sont 0,2 m derrière ses pieds).
 
@@ -67,11 +68,37 @@ static func woman(animation: String, freeze_at := -1.0) -> Node3D:
 	# Chapeau sur la tête, foulard au cou.
 	var head := BoneFollower.new().setup(skeleton, "Head")
 	holder.add_child(head)
-	head.add_child(hat())
+	var hat_node := hat()
+	head.add_child(hat_node)
+	holder.set_meta("hat", hat_node)
+	_adorn_head(head)
 	var neck := BoneFollower.new().setup(skeleton, "Neck")
 	holder.add_child(neck)
-	neck.add_child(scarf())
+	var scarf_node := scarf()
+	neck.add_child(scarf_node)
+	holder.set_meta("scarf_material", scarf_node.get_meta("material"))
 	return holder
+
+
+## Tresses sous le bord du chapeau et boucles d'oreilles dorées (SOR-08), en code. Repère : celui de la tête (comme le chapeau :
+## origine à la base de la tête, Y vers le haut). Les tresses oscillent un peu quand elle bouge (`WitchLook.sway_braids`).
+static func _adorn_head(head: Node3D) -> void:
+	var hair := Fx.mat(HAIR)
+	var gold := Fx.mat(Color(0.95, 0.74, 0.18), 1.2)
+	var braids := Node3D.new()
+	braids.name = "Tresses"
+	head.add_child(braids)
+	for i in 7:
+		var a := lerpf(-0.9, 0.9, i / 6.0)                   # répartition sous le bord, derrière la tête
+		var pivot := Node3D.new()
+		pivot.position = Vector3(sin(a) * 0.10, 0.07, -cos(a) * 0.10)
+		braids.add_child(pivot)
+		var capsule := CapsuleMesh.new()
+		capsule.radius = 0.024
+		capsule.height = 0.24
+		Fx.mesh(pivot, capsule, hair, Vector3(0.0, -0.12, 0.0))
+	for side in [-1.0, 1.0]:
+		Fx.mesh(head, Fx.sphere(0.022, 8), gold, Vector3(side * 0.095, 0.03, 0.0))
 
 
 ## Le chapeau pointu, noir et or, un peu penché. Repère : l'origine est à la base de la tête, Y vers le haut.
@@ -89,6 +116,7 @@ static func hat() -> Node3D:
 	hat_root.add_child(tip)
 	Fx.mesh(tip, Fx.cylinder(0.0, 0.078, 0.22, 10), felt, Vector3(0, 0.1, 0))
 	Fx.mesh(hat_root, Fx.cylinder(0.205, 0.205, 0.05, 12), gold, Vector3(0, 0.15, 0.0))       # le ruban doré
+	hat_root.set_meta("tip", tip)
 	return hat_root
 
 
@@ -104,6 +132,7 @@ static func scarf() -> Node3D:
 	var mi := Fx.mesh(anchor, ribbon, wax(Color(0.85, 0.30, 0.05), Color(0.99, 0.85, 0.25), Color(0.05, 0.40, 0.35), Color(0.1, 0.05, 0.2), true, 0.12),
 			Vector3(0, 0.47, 0), Vector3(0, deg_to_rad(45), 0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	anchor.set_meta("material", mi.material_override)
 	return anchor
 
 
@@ -116,11 +145,11 @@ static func broom() -> Node3D:
 	var dark := Fx.mat(Color(0.55, 0.38, 0.16))
 	var gold := Fx.mat(Color(0.95, 0.74, 0.18), 0.6)
 	Fx.mesh(b, Fx.cylinder(0.028, 0.028, 1.9, 6), wood, Vector3(0, 0, -0.1), Vector3(PI / 2.0, 0, 0))     # le manche
-	Fx.mesh(b, Fx.sphere(0.045, 6), wood, Vector3(0, 0, -1.05))                                           # le bout du manche
-	Fx.mesh(b, Fx.cylinder(0.035, 0.15, 0.55, 8), straw, Vector3(0, 0, 1.12), Vector3(-PI / 2.0, 0, 0))   # les brins
-	Fx.mesh(b, Fx.cylinder(0.05, 0.16, 0.12, 8), dark, Vector3(0, 0, 1.42), Vector3(-PI / 2.0, 0, 0))     # le bout des brins
+	Fx.mesh(b, Fx.sphere(0.035, 6), wood, Vector3(0, 0, -1.05))                                           # le bout du manche (0,045 avant SOR-01)
+	Fx.mesh(b, Fx.cylinder(0.025, 0.085, 0.34, 8), straw, Vector3(0, 0, 1.02), Vector3(-PI / 2.0, 0, 0))   # les brins : plus petits (SOR-01 : 0,15 → 0,085 m de rayon, 0,55 → 0,34 m de long)
+	Fx.mesh(b, Fx.cylinder(0.03, 0.09, 0.07, 8), dark, Vector3(0, 0, 1.2), Vector3(-PI / 2.0, 0, 0))        # le bout des brins
 	Fx.mesh(b, Fx.cylinder(0.04, 0.04, 0.09, 8), gold, Vector3(0, 0, 0.86), Vector3(PI / 2.0, 0, 0))      # le ruban doré
-	Fx.mesh(b, Fx.sphere(0.07, 8), Fx.mat(Color(0.6, 0.35, 1.0), 4.0), Vector3(0, 0, -1.0))              # lueur violette à l'avant
+	Fx.mesh(b, Fx.sphere(0.05, 8), Fx.mat(Color(0.6, 0.35, 1.0), 4.0), Vector3(0, 0, -1.0))              # lueur violette à l'avant (0,07 avant SOR-01)
 	return b
 
 
@@ -132,15 +161,15 @@ static func cat() -> Node3D:
 	model.rotation.y = PI / 2.0                # le chat regarde vers +X dans le modèle : on le tourne vers -Z
 	holder.add_child(model)
 	Models.paint(model, {
-		"Grey": Color(0.03, 0.03, 0.04),
-		"White": Color(0.07, 0.07, 0.09),
+		"Grey": {"color": Color(0.015, 0.015, 0.02), "roughness": 0.45},      # vraiment noir (SOR-05)
+		"White": {"color": Color(0.03, 0.03, 0.04), "roughness": 0.45},
 		"Pink": Color(0.50, 0.18, 0.42),
 	})
 	Models.play(model, "CatArmature|Idle")
 	# Les yeux : deux petites billes vertes qui brillent, placées sur la tête (en unités du modèle).
-	var eye := Fx.mat(Color(0.35, 1.0, 0.45), 5.0)
+	var eye := Fx.mat(Color(0.35, 1.0, 0.45), 6.0)
 	for side in [-1.0, 1.0]:
-		Fx.mesh(model, Fx.sphere(0.12, 6), eye, Vector3(3.05, 2.95, side * 0.2))
+		Fx.mesh(model, Fx.sphere(0.15, 6), eye, Vector3(3.05, 2.95, side * 0.2))      # un peu plus gros (0,12 avant SOR-05)
 	return holder
 
 
@@ -149,10 +178,19 @@ static func riding() -> Node3D:
 	var rider := woman("HumanArmature|Female_Sitting", 0.35)
 	var b := broom()
 	b.position = Vector3(0, SEAT, BROOM_Z)
+	b.rotation_degrees = Vector3(BROOM_PITCH, 0.0, 0.0)             # la proue se relève (SOR-01)
 	rider.add_child(b)
+	# Le chat est assis sur les brins, derrière elle : il ne masque plus le motif de la robe vu de dos (SOR-05).
 	var c := cat()
-	c.position = Vector3(0, SEAT + 0.03, BROOM_Z + 0.55)
+	c.position = Vector3(0, SEAT - 0.03, BROOM_Z + 0.85)
+	c.scale = Vector3.ONE * 0.9
 	rider.add_child(c)
+	rider.set_meta("cat", c)
+	rider.set_meta("broom", b)
+	# La posture de vol : buste penché, mains sur le manche, jambes repliées (SOR-01).
+	var pose := WitchPose.new().setup(rider, rider.get_meta("skeleton") as Skeleton3D)
+	rider.add_child(pose)
+	rider.set_meta("pose", pose)
 	return rider
 
 

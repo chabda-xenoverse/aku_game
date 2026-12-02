@@ -10,6 +10,15 @@ const SHADER := preload("res://shaders/post_fx.gdshader")
 var _rect: ColorRect
 var _mat: ShaderMaterial
 
+# Effets de jeu pilotés par les méthodes `hurt()`, `set_low_life()` et `start_death()`. Les durées sont en temps réel (pas
+# ralenties par le hit-stop) : on divise le delta par l'échelle de temps.
+var _hurt := 0.0                 ## Bords rouges d'une vie perdue : 1 puis 0 en HURT_FADE_TIME.
+var _boost_left := 0.0           ## Temps restant de l'aberration renforcée.
+var _flash_left := 0.0           ## Temps restant de l'éclair blanc.
+var _low_life := false
+var _death_t := -1.0             ## Temps depuis la mort (négatif : vivante).
+var _t := 0.0
+
 ## Bords rouges (0 à 1), quand la sorcière est touchée ou n'a plus qu'une vie.
 var damage := 0.0:
 	set(v):
@@ -44,6 +53,7 @@ var shock := 0.0:
 
 func _init() -> void:
 	layer = 0                    # sous le HUD (1) et les menus (2)
+	process_mode = Node.PROCESS_MODE_ALWAYS    # les effets continuent pendant la pause et le hit-stop
 	name = "PostFx"
 	_rect = ColorRect.new()
 	_rect.name = "Ecran"
@@ -54,6 +64,43 @@ func _init() -> void:
 	_rect.material = _mat
 	add_child(_rect)
 	apply_quality()
+
+
+## Une vie perdue (FX-02) : bords rouges qui s'éteignent en 0,45 s, aberration ×3 pendant 0,15 s, éclair blanc de 40 ms.
+## « Réduire les flashs » : intensité ÷ 3 et plus d'éclair blanc.
+func hurt() -> void:
+	_hurt = 1.0 / 3.0 if Settings.reduce_flashes else 1.0
+	_boost_left = GameConfig.HURT_ABERRATION_TIME
+	_flash_left = 0.0 if Settings.reduce_flashes else 0.04
+
+
+## Dernière vie (HUD-04) : les bords rouges pulsent doucement (0,12 à 0,25, 1 fois par seconde).
+func set_low_life(on: bool) -> void:
+	_low_life = on
+
+
+## La mort (FX-02) : l'image se désature en 0,8 s derrière l'écran GAME OVER.
+func start_death() -> void:
+	if _death_t < 0.0:
+		_death_t = 0.0
+
+
+func _process(delta: float) -> void:
+	var real := delta / maxf(Engine.time_scale, 0.001)
+	_t += real
+	_hurt = maxf(_hurt - real / GameConfig.HURT_FADE_TIME, 0.0)
+	_boost_left = maxf(_boost_left - real, 0.0)
+	_flash_left = maxf(_flash_left - real, 0.0)
+	var pulse := 0.0
+	if _low_life:
+		var calm := 1.0 / 3.0 if Settings.reduce_flashes else 1.0
+		pulse = lerpf(GameConfig.LOW_LIFE_VIGNETTE.x, GameConfig.LOW_LIFE_VIGNETTE.y, 0.5 + 0.5 * sin(_t * TAU)) * calm
+	damage = maxf(_hurt, pulse)
+	aberration = 0.009 * (GameConfig.HURT_ABERRATION_BOOST if _boost_left > 0.0 else 1.0)
+	flash = GameConfig.HURT_FLASH if _flash_left > 0.0 else 0.0
+	if _death_t >= 0.0:
+		_death_t += real
+		desaturate = clampf(_death_t / GameConfig.DEATH_DESATURATE_TIME, 0.0, 1.0) * 0.75
 
 
 ## Centre de l'onde de choc, en part de l'écran (0 à 1 dans chaque sens).
