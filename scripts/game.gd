@@ -114,7 +114,8 @@ func _ready() -> void:
 	witch.took_off.connect(func(): hud.toast("Envol !", Color(0.6, 0.85, 1.0)))
 	witch.shield_started.connect(func():
 		hud.toast("BOUCLIER !", Bonus.KINDS["bouclier"]["color"], "bouclier")
-		Effects.shockwave(world, witch.position, Bonus.KINDS["bouclier"]["color"], 7.0))
+		Effects.shockwave(world, witch.position, Bonus.KINDS["bouclier"]["color"], 7.0)
+		Sfx.play(world, "shield"))
 	world.add_child(witch)
 	_shadow = GroundShadow.new().setup(witch)
 	world.add_child(_shadow)
@@ -460,6 +461,7 @@ func _update_menu() -> void:
 
 
 func _confirm_menu() -> void:
+	Sfx.play(world, "ui_click")
 	if state == State.CONTROLS:
 		ControlScheme.apply(_choice)
 		ControlScheme.chosen = true
@@ -527,6 +529,7 @@ const OPTIONS := [
 	{"id": "aim_assist", "label": "Visée assistée", "values": [false, true], "names": ["Non", "Oui"]},
 	{"id": "game_speed", "label": "Vitesse du jeu", "values": [80, 90, 100], "names": ["80 %", "90 %", "100 %"]},
 	{"id": "vibration", "label": "Vibration de la manette", "values": [true, false], "names": ["Oui", "Non"]},
+	{"id": "sfx_volume", "label": "Effets sonores", "values": [0, 25, 50, 75, 100], "names": ["0 %", "25 %", "50 %", "75 %", "100 %"]},
 ]
 
 
@@ -653,6 +656,7 @@ func _pause_back() -> void:
 
 
 func _pause_activate() -> void:
+	Sfx.play(world, "ui_click")
 	match _pause_page:
 		"controls":
 			ControlScheme.apply(_pause_choice)
@@ -702,6 +706,8 @@ func _option_value(id: String):
 			return Settings.game_speed
 		"vibration":
 			return Settings.vibration
+		"sfx_volume":
+			return Settings.sfx_volume
 	return null
 
 
@@ -725,6 +731,8 @@ func _option_set(id: String, value) -> void:
 			Settings.game_speed = int(value)
 		"vibration":
 			Settings.vibration = bool(value)
+		"sfx_volume":
+			Settings.sfx_volume = int(value)
 
 
 func _option_lines() -> Array:
@@ -848,6 +856,7 @@ func _exit_tree() -> void:
 # --- Niveaux (comme LevelSystem / LevelLoader) -------------------------------
 
 func _start_game() -> void:
+	Sfx.play(world, "ui_click")
 	witch.controls_enabled = true
 	menu.hide_message()
 	hud.visible = true
@@ -1082,12 +1091,14 @@ func _kill_enemy(enemy: Enemy) -> void:
 	hud.popup("+%d" % enemy.score, enemy.position, enemy.color.lightened(0.35), 22 if enemy.score <= 100 else (28 if enemy.score <= 300 else 36))
 	if was_boss:
 		boss = null
+		Sfx.play(world, "boss_explosion")
 		# Le dernier éclat du boss se joue au ralenti (FX-03).
 		Effects.boss_death(world, enemy.position, enemy.color, shake, func(): slowmo(GameConfig.SLOWMO_DEATH_SCALE, GameConfig.SLOWMO_DEATH_TIME))
 		for shot in get_tree().get_nodes_in_group("enemy_shots"):
 			shot.queue_free()
 	else:
 		Effects.explosion(world, enemy.position, enemy.color, enemy.radius * 2.5)
+		Sfx.play(world, "explosion", -2.0, randf_range(0.92, 1.08))
 		shake(0.06 + enemy.radius * 0.07)
 		if enemy.score >= 300:
 			hitstop(GameConfig.HITSTOP_KILL)     # un esprit rouge (3 coups) : 50 ms d'arrêt
@@ -1104,6 +1115,7 @@ func _spell_impact(shot: Shot, enemy: Enemy) -> void:
 	var point := enemy.position + toward_shot * enemy.radius * 0.85
 	var back := (shot.previous - shot.position).normalized()
 	Effects.impact(world, point, shot.color, back if back != Vector3.ZERO else Vector3.BACK, shot.piercing)
+	Sfx.play(world, "hit", -6.0, randf_range(0.9, 1.15))
 	hud.hit_marker()                     # petite croix blanche sur le viseur (JEU-04)
 	if shot.piercing:
 		shake(0.1)
@@ -1152,6 +1164,7 @@ func _collect(bonus: Bonus) -> void:
 				score += 200
 				text = "%s MAX  +200" % text
 	Effects.pickup(world, bonus.position, info["color"])
+	Sfx.play(world, "pickup")
 	hud.popup(str(info["label"]), bonus.position, Color(info["color"]).lightened(0.3), 22, bonus.kind)
 	hud.fly_bonus(bonus.kind, bonus.position, witch.power, info["color"])        # l'icône vole vers sa ligne du HUD (HUD-05)
 	hud.toast(text, info["color"], bonus.kind)
@@ -1177,6 +1190,7 @@ func _hurt_player(cause := "Les esprits ont eu raison de toi…") -> void:
 	lives -= 1
 	level_hits += 1
 	Effects.explosion(world, witch.position, Color(1.0, 0.5, 0.2), 3.0)
+	Sfx.play(world, "hurt")
 	shake(0.55)
 	post_fx.hurt()                                # bords rouges, aberration, éclair (FX-02)
 	if Settings.vibration and not Input.get_connected_joypads().is_empty():
@@ -1200,6 +1214,7 @@ func _hurt_player(cause := "Les esprits ont eu raison de toi…") -> void:
 func _on_witch_fired(pos: Vector3, charged: bool) -> void:
 	if charged:
 		Effects.muzzle(world, pos, Color(1.0, 0.35, 0.9), true)
+		Sfx.play(world, "shoot_charged")
 		shake(0.22)
 		_fov_kick = GameConfig.FOV_CHARGED_SHOT
 		var big := Shot.make(pos, Vector3(0, 0, -GameConfig.CHARGED_SHOT_SPEED), Color(1.0, 0.35, 0.9),
@@ -1212,6 +1227,7 @@ func _on_witch_fired(pos: Vector3, charged: bool) -> void:
 	# Le bonus Boules ajoute des boules de feu en éventail. On l'ouvre dans le sens visible :
 	# à l'horizontale en vue 3D (derrière la sorcière), à la verticale en vue 2D (de côté).
 	Effects.muzzle(world, pos, Color(1.0, 0.65, 0.25))
+	Sfx.play(world, "shoot", -4.0, randf_range(0.9, 1.1))
 	var count := witch.shot_count()
 	var fan_axis := Vector3.RIGHT if side_view else Vector3.UP
 	var lateral := Vector3.UP if side_view else Vector3.RIGHT

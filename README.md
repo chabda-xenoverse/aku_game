@@ -57,6 +57,7 @@ Le découpage reprend celui de notre R-Type :
 | `scripts/settings.gd`, `scripts/records.gd` | les réglages du joueur et le meilleur score (fichiers `user://`) | — |
 | `scripts/post_fx.gd`, `scripts/speed_fx.gd`, `scripts/ground_shadow.gd`, `scripts/warmup.gd` | post-traitement plein écran, traits de vitesse et traînée, ombre de la sorcière, pré-chauffage des shaders (voir « L'image ») | — |
 | `scripts/pause_input.gd` | écoute Échap et les touches de la pause même quand le jeu est en pause | — |
+| `scripts/sfx.gd` | les effets sonores (voir « Sons ») | `AudioSystem` |
 
 Le décor, la sorcière et les esprits sont de vrais modèles 3D libres de droits (CC0), voir ci-dessous.
 Seuls les sorts, les bonus, le balai, le chapeau, le foulard et les monuments des cinq villes (tous inventés, pour rester
@@ -88,6 +89,15 @@ godot-4 --path . --resolution 1800x1000 --script res://tools/preview_menu.gd -- 
 Chaque outil écrit sa capture dans `.godot/shots/` (le Godot installé par snap ne peut écrire que dans le dossier personnel).
 Les petits shaders `shaders/ghost.gdshader` et `shaders/city_night.gdshader` gèrent la lueur des esprits et les fenêtres :
 l'émission par texture d'un `StandardMaterial3D` éclairait tout en blanc dans ce projet, d'où ces shaders.
+
+## Sons
+
+Les effets sonores (`scripts/sfx.gd`, fichiers dans `assets/audio/sfx/`) : tir, sort chargé, impact, explosion, mort du
+boss, ramassage d'un bonus, bouclier, coup reçu, clic de menu. Chaque appel à `Sfx.play(parent, kind)` crée un
+`AudioStreamPlayer` éphémère (il se libère tout seul une fois joué, comme un `FxLife` visuel) : deux sons qui se
+chevauchent ne se coupent jamais l'un l'autre. Le réglage « Effets sonores » (menu Options) règle leur volume de 0 à
+100 %, et `Sfx.play` ne fait rien sans fenêtre (`--headless`, tests) ni à 0 %.
+Pas encore de musique, ni de son propre aux écrans de victoire ou de game over (voir `assets/CREDITS.md`).
 
 ## Atterrir, courir et sauter
 
@@ -160,6 +170,7 @@ Depuis l'écran titre, la touche **O** ouvre les mêmes options. Chaque ligne se
 | Visée assistée | Non / Oui | les sorts se courbent un peu vers l'ennemi le plus proche de leur trajectoire |
 | Vitesse du jeu | 80 / 90 / 100 % | ralentit tout le jeu |
 | Vibration de la manette | Oui / Non | vibration quand on perd une vie |
+| Effets sonores | 0 à 100 % | volume des sons de tir, impact, explosion, bonus, bouclier, coup reçu et menu (voir « Sons ») |
 
 Les écrans de fin affichent le niveau atteint, les esprits vaincus et le **meilleur score** (`user://aku_best.cfg`) avec une bannière « Nouveau record ! » ; la victoire donne un rang de 1 à 3 chapeaux selon les vies restantes.
 Entre deux niveaux, un **bilan** (esprits vaincus, vies perdues, +1000 points sans coup reçu) reste 2,5 s, puis une bande de wax traverse l'écran.

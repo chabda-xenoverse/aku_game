@@ -28,6 +28,7 @@ static var high_contrast := false        ## Plaques opaques et contour blanc sur
 static var aim_assist := false           ## Visée assistée : les sorts se courbent un peu vers l'ennemi le plus proche.
 static var game_speed := 100             ## Vitesse du jeu, en % (80 à 100).
 static var vibration := true             ## Vibration de la manette quand on perd une vie.
+static var sfx_volume := 100             ## Volume des effets sonores, en % (0 à 100).
 static var seen_tips: Array = []         ## Conseils déjà montrés (une seule fois par installation).
 
 static var _loaded := false
@@ -44,6 +45,7 @@ static func use_defaults() -> void:
 	aim_assist = false
 	game_speed = 100
 	vibration = true
+	sfx_volume = 100
 	seen_tips = []
 	_loaded = true
 
@@ -75,6 +77,7 @@ static func load_from(path: String) -> bool:
 	aim_assist = bool(cfg.get_value(SECTION, "aim_assist", aim_assist))
 	game_speed = clampi(int(cfg.get_value(SECTION, "game_speed", game_speed)), 80, 100)
 	vibration = bool(cfg.get_value(SECTION, "vibration", vibration))
+	sfx_volume = clampi(int(cfg.get_value(SECTION, "sfx_volume", sfx_volume)), 0, 100)
 	var tips = cfg.get_value(SECTION, "seen_tips", [])
 	seen_tips = (tips as Array).duplicate() if tips is Array else []
 	return true
@@ -92,6 +95,7 @@ static func save_to(path: String) -> bool:
 	cfg.set_value(SECTION, "aim_assist", aim_assist)
 	cfg.set_value(SECTION, "game_speed", game_speed)
 	cfg.set_value(SECTION, "vibration", vibration)
+	cfg.set_value(SECTION, "sfx_volume", sfx_volume)
 	cfg.set_value(SECTION, "seen_tips", seen_tips)
 	return cfg.save(path) == OK
 

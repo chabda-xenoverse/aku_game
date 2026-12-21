@@ -1,7 +1,6 @@
-# Crédits des modèles 3D
+# Crédits des modèles 3D et des sons
 
-Tous les modèles sont libres de droits (CC0, domaine public). Les créditer n'est pas obligatoire, mais c'est la
-moindre des choses.
+Tout est libre de droits (CC0, domaine public). Les créditer n'est pas obligatoire, mais c'est la moindre des choses.
 
 | Dossier | Contenu | Auteur | Licence | Source |
 |---|---|---|---|---|
@@ -16,3 +15,12 @@ Chaque pack d'origine contient son fichier `LICENSE.txt` (CC0 1.0 Universal :
 https://creativecommons.org/publicdomain/zero/1.0/).
 
 Le chapeau, le foulard wax, le balai et la peau foncée de la sorcière sont faits dans le jeu (`scripts/witch_look.gd`, `shaders/wax.gdshader`), à partir de formes simples.
+
+## Sons
+
+| Dossier | Contenu | Licence | Source |
+|---|---|---|---|
+| `audio/sfx/` | tirs, impacts, explosions, bouclier, ramassage, clic de menu | CC0 1.0 Universal | https://opengameart.org/node/195932 — pack « 150 Combat Sound Effects », compilation de sons CC0 de Kenney, CoMiGo, Kronbits et lentikula (détail des sources dans le zip d'origine) |
+
+Pas de musique pour l'instant, ni de son propre à l'écran de victoire ou de game over (ce pack est uniquement des
+bruitages de combat) : à ajouter plus tard si besoin.
