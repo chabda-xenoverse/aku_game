@@ -10,6 +10,8 @@ const KINDS := {
 	"cadence": {"label": "CADENCE", "color": Color(0.8, 1.0, 0.2), "weight": 18},
 	"vie": {"label": "VIE", "color": Color(1.0, 0.45, 0.75), "weight": 8},
 	"bouclier": {"label": "BOUCLIER", "color": Color(0.5, 0.6, 1.0), "weight": 12},
+	# Poids 0 : jamais tiré par random_kind() (lâché par les esprits), seulement par un boss (CONT-05, boss.gd).
+	"fureur": {"label": "FUREUR", "color": Color(1.0, 0.15, 0.0), "weight": 0},
 }
 
 var kind := "force"

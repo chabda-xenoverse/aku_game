@@ -81,18 +81,26 @@ func _initialize() -> void:
 	ControlScheme.apply(1)
 	var witch := Witch.new()
 	root.add_child(witch)
-	_check(not witch.shield_ready and witch.shield == 0.0, "départ : pas de bouclier")
+	_check(witch.shield_charges == 0 and witch.shield == 0.0, "départ : pas de bouclier")
 	_check(not witch.activate_shield(), "sans bouclier ramassé, rien à activer")
 	_check(witch.apply_bonus("bouclier"), "ramasser un bouclier le met en réserve")
-	_check(witch.shield_ready and witch.shield == 0.0, "en réserve, mais pas encore actif : elle reste vulnérable")
-	_check(witch.apply_bonus("bouclier") == false, "un seul bouclier en réserve à la fois")
+	_check(witch.shield_charges == 1 and witch.shield == 0.0, "en réserve, mais pas encore actif : elle reste vulnérable")
+	# Cumulable comme les autres bonus (CONT-05/06), jusqu'à MAX_POWER en réserve.
+	for i in GameConfig.MAX_POWER - 1:
+		_check(witch.apply_bonus("bouclier"), "le bouclier se cumule comme les autres bonus")
+	_check(witch.shield_charges == GameConfig.MAX_POWER, "réserve pleine : %d boucliers" % GameConfig.MAX_POWER)
+	_check(witch.apply_bonus("bouclier") == false, "réserve déjà au maximum")
 	_check(witch.activate_shield(), "l'activer marche")
-	_check(not witch.shield_ready and is_equal_approx(witch.shield, GameConfig.SHIELD_TIME), "actif %.0f s, réserve vide" % GameConfig.SHIELD_TIME)
-	_check(not witch.activate_shield(), "pas de bouclier en réserve : rien ne se passe")
-	witch.apply_bonus("bouclier")
+	_check(witch.shield_charges == GameConfig.MAX_POWER - 1 and is_equal_approx(witch.shield, GameConfig.SHIELD_TIME),
+			"actif %.0f s, un de moins en réserve" % GameConfig.SHIELD_TIME)
 	var before := witch.shield
-	_check(not witch.activate_shield() and witch.shield == before and witch.shield_ready,
+	_check(not witch.activate_shield() and witch.shield == before and witch.shield_charges == GameConfig.MAX_POWER - 1,
 			"un bouclier actif n'est pas relancé : la réserve est gardée")
+	for i in GameConfig.MAX_POWER - 1:
+		witch.activate_shield()
+		witch.shield = 0.0    # simule la fin du bouclier pour pouvoir en activer un autre tout de suite
+	_check(witch.shield_charges == 0, "réserve vidée un par un")
+	_check(not witch.activate_shield(), "pas de bouclier en réserve : rien ne se passe")
 
 	witch.free()
 

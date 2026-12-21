@@ -193,7 +193,7 @@ func _process(delta: float) -> void:
 	hud.update_stats(score, lives, witch.charge / GameConfig.CHARGE_TIME, boss)
 	hud.set_bonuses(_bonus_text())
 	hud.set_power(witch.power)
-	hud.set_shield(witch.shield_ready, witch.shield, ControlScheme.shield_key())
+	hud.set_shield(witch.shield_charges, witch.shield, ControlScheme.shield_key())
 
 
 func _physics_process(delta: float) -> void:
@@ -1103,10 +1103,16 @@ func _kill_enemy(enemy: Enemy) -> void:
 		if enemy.score >= 300:
 			hitstop(GameConfig.HITSTOP_KILL)     # un esprit rouge (3 coups) : 50 ms d'arrêt
 		if _drop_all or randf() < enemy.drop_chance:
-			var bonus := Bonus.new()
-			bonus.setup(Bonus.random_kind(), enemy.position)
-			world.add_child(bonus)
+			drop_bonus(Bonus.random_kind(), enemy.position)
 	enemy.queue_free()
+
+
+## Fait apparaître un bonus à `pos` (groupe "bonuses") : utilisé par les esprits vaincus (kind au hasard,
+## voir Bonus.random_kind) et par un boss (FUREUR, kind fixe, voir boss.gd : CONT-05).
+func drop_bonus(kind: String, pos: Vector3) -> void:
+	var bonus := Bonus.new()
+	bonus.setup(kind, pos)
+	world.add_child(bonus)
 
 
 ## Un sort touche un esprit : éclat, étincelles renvoyées vers la caméra. Un sort chargé fait un gros impact.
@@ -1150,10 +1156,13 @@ func _collect(bonus: Bonus) -> void:
 				text = "VIE MAX  +500"
 		"bouclier":
 			if witch.apply_bonus("bouclier"):
-				text = "BOUCLIER  (%s pour l'activer)" % ControlScheme.shield_key()
+				text = "BOUCLIER +%d  (%s pour l'activer)" % [witch.shield_charges, ControlScheme.shield_key()]
 			else:
 				score += 200
-				text = "BOUCLIER DÉJÀ PRÊT  +200"
+				text = "BOUCLIER MAX  +200"
+		"fureur":
+			witch.start_fureur(GameConfig.FUREUR_DURATION)
+			text = "FUREUR ×%d  (%d s)" % [int(GameConfig.FUREUR_DAMAGE_MULT), int(GameConfig.FUREUR_DURATION)]
 		_:
 			if witch.apply_bonus(bonus.kind):
 				text = "%s +%d" % [text, witch.power[bonus.kind]]
@@ -1176,8 +1185,10 @@ func _bonus_text() -> String:
 			parts.append("%s +%d" % [str(Bonus.KINDS[kind]["label"]).capitalize(), witch.power[kind]])
 	if witch.shield > 0.0:
 		parts.append("Bouclier %d s" % ceili(witch.shield))
-	if witch.shield_ready:
-		parts.append("Bouclier prêt : %s" % ControlScheme.shield_key())
+	if witch.shield_charges > 0:
+		parts.append("Bouclier prêt ×%d : %s" % [witch.shield_charges, ControlScheme.shield_key()])
+	if witch.fureur_time > 0.0:
+		parts.append("FUREUR ×%d  %d s" % [int(GameConfig.FUREUR_DAMAGE_MULT), ceili(witch.fureur_time)])
 	return "   ".join(parts)
 
 
@@ -1217,7 +1228,7 @@ func _on_witch_fired(pos: Vector3, charged: bool) -> void:
 		_fov_kick = GameConfig.FOV_CHARGED_SHOT
 		var big := Shot.make(pos, Vector3(0, 0, -GameConfig.CHARGED_SHOT_SPEED), Color(1.0, 0.35, 0.9),
 				GameConfig.CHARGED_SHOT_RADIUS, "player_shots", "arcane")
-		big.damage = GameConfig.CHARGED_SHOT_DAMAGE + 2 * witch.power["force"]
+		big.damage = int(round((GameConfig.CHARGED_SHOT_DAMAGE + 2 * witch.power["force"]) * witch.damage_multiplier()))
 		big.piercing = true
 		world.add_child(big)
 		return
@@ -1279,6 +1290,19 @@ func _enemy_shot(from: Vector3, dir: Vector3) -> void:
 func enemy_beam(from: Vector3, dir: Vector3) -> void:
 	if _can_fire(from):
 		_enemy_shot(from, dir.normalized())
+
+
+## Un missile qui suit la sorcière (phase 2 des boss, CONT-05) : plus lent qu'une boule normale mais
+## qui corrige sa trajectoire vers sa cible, donc il faut vraiment s'écarter plutôt que l'ignorer.
+func enemy_missile(from: Vector3, target: Node3D) -> void:
+	if not _can_fire(from):
+		return
+	var aim := (_flat(target.position) - _flat(from)).normalized()
+	var missile := Shot.make(from, aim * GameConfig.MISSILE_SPEED, Color(1.0, 0.2, 0.1),
+			GameConfig.MISSILE_RADIUS, "enemy_shots", "curse")
+	missile.homing_target = target
+	missile.homing_turn_rate = GameConfig.MISSILE_TURN_RATE
+	world.add_child(missile)
 
 
 ## Un petit esprit convoqué par un boss (la garde d'Abomey). Compte dans le bilan du niveau comme les autres.

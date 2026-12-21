@@ -13,6 +13,8 @@ var piercing := false       ## Un sort chargé traverse les esprits.
 var hit := {}               ## Ennemis déjà touchés (pour ne frapper qu'une fois en traversant).
 var previous := Vector3.ZERO ## Position à l'image d'avant : les sorts vont vite, on teste le segment.
 var color := Color.WHITE    ## La couleur du sort, reprise par les effets d'impact.
+var homing_target: Node3D = null  ## Un missile (phase 2 des boss, CONT-05) corrige sa trajectoire vers lui.
+var homing_turn_rate := 1.5       ## Radians par seconde que `homing_target` peut corriger.
 
 # Boule d'esprit (style "curse", ENN-02) : sa partie visible est dans `_visual`, qu'on agrandit de loin (pour rester lisible à
 # 100 m) et qu'on rétrécit tout près de la caméra (pour ne pas faire un énorme blob magenta). La tête du tir, elle, n'est jamais mise à l'échelle.
@@ -112,6 +114,10 @@ func _update_curse_scale(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if homing_target != null and is_instance_valid(homing_target):
+		var to_target := homing_target.position - position
+		if to_target.length() > 0.01:
+			velocity = velocity.normalized().slerp(to_target.normalized(), clampf(homing_turn_rate * delta, 0.0, 1.0)) * velocity.length()
 	previous = position
 	position += velocity * delta
 	if _visual != null:

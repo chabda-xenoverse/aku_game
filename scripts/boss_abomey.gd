@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 		if _minions.is_empty() or _guard_t <= 0.0:
 			_drop_guard()
 	elif absf(position.z - game.boss_hover_z()) < 1.0:
-		_guard_cd -= delta
+		_guard_cd -= delta * stat_mult()
 		if _guard_cd <= 0.0:
 			_raise_guard()
 

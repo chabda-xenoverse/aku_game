@@ -52,7 +52,7 @@ func _move(delta: float, hover_z: float) -> void:
 		position.y = (-0.2 + 0.9 * sin(_elapsed * 0.7)) if game.side_view else (2.5 + 3.0 * sin(_elapsed * 0.7))
 		if absf(position.z - hover_z) < 1.0:
 			_rest_z = hover_z
-			_charge_cd -= delta
+			_charge_cd -= delta * stat_mult()
 			if _charge_cd <= 0.0:
 				_charge_phase = "telegraph"
 				_charge_t = TELEGRAPH_TIME

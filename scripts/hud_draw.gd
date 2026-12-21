@@ -190,6 +190,9 @@ static func glyph(ci: CanvasItem, kind: String, c: Vector2, r: float, color: Col
 			var outline := _shield_points(c, r)
 			ci.draw_colored_polygon(outline, color)
 			ci.draw_colored_polygon(_shield_points(c, r * 0.55), Color(0.0, 0.0, 0.0, 0.3))
+		"fureur":    # une flamme
+			ci.draw_colored_polygon(_pts(c, r, [Vector2(0.0, -1.0), Vector2(0.55, -0.15), Vector2(0.3, 0.1),
+					Vector2(0.4, 0.75), Vector2(0.0, 1.0), Vector2(-0.4, 0.75), Vector2(-0.3, 0.1), Vector2(-0.55, -0.15)]), color)
 		_:
 			ci.draw_circle(c, r * 0.6, color, true, -1.0, true)
 

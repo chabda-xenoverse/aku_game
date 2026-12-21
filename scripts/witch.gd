@@ -22,7 +22,9 @@ var charge := 0.0
 ## Niveaux des bonus cumulables (0 = aucun, jusqu'à GameConfig.MAX_POWER).
 var power := {"force": 0, "boules": 0, "vitesse": 0, "cadence": 0}
 var shield := 0.0           ## Secondes de bouclier restantes.
-var shield_ready := false   ## Elle a ramassé un bouclier : elle l'active quand elle veut (touche E ou clic droit).
+var shield_charges := 0    ## Boucliers en réserve, cumulables comme les autres bonus (jusqu'à GameConfig.MAX_POWER) :
+                            ## elle les active un par un, quand elle veut (touche E ou clic droit).
+var fureur_time := 0.0      ## Secondes restantes du buff FUREUR (×10 dégâts), ramassé sur un boss (CONT-05).
 
 ## Vitesse lissée (m/s, x : latéral, y : vertical), JEU-01 : elle accélère en ≈ 0,14 s et s'arrête en ≈ 0,11 s.
 ## Les autres éléments (roulis, caméra, lignes de vitesse) la lisent.
@@ -161,6 +163,7 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_tilt.position.y = 0.0 if on_ground() else sin(_time * 3.0) * 0.08
 	_hit_timer = maxf(_hit_timer - delta, 0.0)
+	fureur_time = maxf(fureur_time - delta, 0.0)
 	_update_animation()
 	_update_actions(delta)
 
@@ -412,11 +415,11 @@ func _ground_up(dir: Vector2) -> void:
 		_last_up_tap = _time
 
 
-## Active le bouclier ramassé. Rien ne se passe si elle n'en a pas, ou si un bouclier est déjà actif.
+## Active un bouclier de la réserve. Rien ne se passe si elle n'en a pas, ou si un bouclier est déjà actif.
 func activate_shield() -> bool:
-	if not shield_ready or shield > 0.0:
+	if shield_charges <= 0 or shield > 0.0:
 		return false
-	shield_ready = false
+	shield_charges -= 1
 	shield = GameConfig.SHIELD_TIME
 	_spread_t = 0.25                         # les bras s'écartent à l'activation (SOR-06 d)
 	shield_started.emit()
@@ -559,9 +562,19 @@ func muzzle() -> Vector3:
 	return position + Vector3(0.0, _tilt.position.y, -1.6)
 
 
-## Dégâts d'un sort : 1, plus 1 par niveau de Force.
+## Dégâts d'un sort : 1, plus 1 par niveau de Force, multiplié par ×10 pendant le buff FUREUR (CONT-05).
 func damage() -> int:
-	return 1 + power["force"]
+	return int(round((1 + power["force"]) * damage_multiplier()))
+
+
+## Lance (ou relance à plein) le buff FUREUR : les dégâts des sorts sont multipliés pendant `duration` secondes.
+func start_fureur(duration: float) -> void:
+	fureur_time = duration
+
+
+## ×10 pendant le buff FUREUR, ×1 sinon.
+func damage_multiplier() -> float:
+	return GameConfig.FUREUR_DAMAGE_MULT if fureur_time > 0.0 else 1.0
 
 
 ## Nombre de boules de feu par tir : 1, plus 1 par niveau de Boules.
@@ -585,13 +598,13 @@ func total_power() -> int:
 	return total
 
 
-## Applique un bonus cumulable, ou met un bouclier en réserve (un seul à la fois ; il s'active avec
-## activate_shield). Renvoie false si le niveau est déjà au maximum, ou si elle a déjà un bouclier.
+## Applique un bonus cumulable (force, boules, vitesse, cadence, ou un bouclier de plus en réserve ;
+## activate_shield en consomme un). Renvoie false si le niveau (ou la réserve) est déjà au maximum.
 func apply_bonus(kind: String) -> bool:
 	if kind == "bouclier":
-		if shield_ready:
+		if shield_charges >= GameConfig.MAX_POWER:
 			return false
-		shield_ready = true
+		shield_charges += 1
 		return true
 	if not power.has(kind) or power[kind] >= GameConfig.MAX_POWER:
 		return false

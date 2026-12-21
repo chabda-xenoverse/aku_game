@@ -130,6 +130,27 @@ const BOSS_DATA := {
 	"abomey": {"name": "L'Esprit du Palais", "health": 100, "score": 2900, "scale": 3.2},
 }
 
+# FUREUR (CONT-05) : un boss lâche ce bonus à intervalles de vie réguliers (BASE_COUNT pour le premier,
+# ×2 par boss suivant, voir boss_ordinal) ; le ramasser double les dégâts du sort ×10 pendant DURATION secondes.
+const FUREUR_BASE_COUNT := 3
+const FUREUR_DAMAGE_MULT := 10.0
+const FUREUR_DURATION := 10.0
+const BOSS_ORDER := ["cotonou", "porto_novo", "parakou", "ouidah", "abomey"]
+
+## Le rang du boss dans la campagne (1 pour Cotonou, jusqu'à 5 pour Abomey) : sert à faire doubler le
+## nombre de FUREUR lâchées à chaque boss suivant.
+static func boss_ordinal(kind: String) -> int:
+	return maxi(BOSS_ORDER.find(kind), 0) + 1
+
+# Phase 2 des boss (CONT-05) : sous les deux tiers de sa vie, un boss s'enrage pour de bon (pas de retour en
+# arrière) — ses cadences doublent et il tire en plus des missiles qui suivent la sorcière.
+const PHASE2_HEALTH_RATIO := 2.0 / 3.0
+const PHASE2_STAT_MULT := 2.0
+const PHASE2_MISSILE_INTERVAL := 2.5
+const MISSILE_SPEED := 18.0             ## Plus lent qu'une boule normale (ENEMY_SHOT_SPEED) : il faut l'éviter, pas juste la croiser.
+const MISSILE_RADIUS := 0.6
+const MISSILE_TURN_RATE := 1.2          ## Radians par seconde qu'il peut corriger sa trajectoire vers la sorcière.
+
 # Apparition et disparition des entités.
 const SPAWN_Z := -130.0
 const WAVE_SPACING := 9.0               ## Écart entre les esprits d'une colonne (en profondeur).

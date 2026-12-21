@@ -56,13 +56,13 @@ func _physics_process(_delta: float) -> bool:
 			game.world.add_child(bonus)
 			bonus.setup("bouclier", game.witch.position)
 		28:
-			_check(game.witch.shield_ready, "ramasser le bonus met le bouclier en réserve")
+			_check(game.witch.shield_charges == 1, "ramasser le bonus met le bouclier en réserve")
 			_check(game.witch.shield == 0.0 and game.witch.is_hittable(), "en réserve : pas encore protégée")
-			_check(game._bonus_text().contains("prêt : E"), "l'écran dit « Bouclier prêt : E »")
+			_check(game._bonus_text().contains("prêt ×1 : E"), "l'écran dit « Bouclier prêt ×1 : E »")
 			Input.action_press("shield")
 		32:
 			Input.action_release("shield")
-			_check(game.witch.shield > 5.0 and not game.witch.shield_ready, "E active le bouclier (6 s)")
+			_check(game.witch.shield > 5.0 and game.witch.shield_charges == 0, "E active le bouclier (6 s)")
 			_check(not game.witch.is_hittable(), "protégée pendant le bouclier")
 			_check(game._bonus_text().contains("Bouclier") and not game._bonus_text().contains("prêt"), "l'écran affiche le temps restant")
 			print("ÉCHEC" if failed else "OK")

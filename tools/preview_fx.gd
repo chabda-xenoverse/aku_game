@@ -93,6 +93,6 @@ func _spawn() -> void:
 			game.witch.power["cadence"] = 4
 		"bouclier":
 			times = [0.2]
-			game.witch.shield_ready = true
+			game.witch.shield_charges = 1
 			game.witch.activate_shield()
 			Effects.shockwave(w, game.witch.position, Color(0.5, 0.6, 1.0), 7.0)

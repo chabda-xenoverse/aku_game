@@ -49,8 +49,8 @@ func _physics_process(delta: float) -> void:
 	if not _beaming or absf(position.z - game.boss_hover_z()) >= 1.0:
 		return
 	var enraged := health < max_health / 2
-	_beam_angle += BEAM_SPEED * (1.6 if enraged else 1.0) * delta
-	_beam_timer -= delta
+	_beam_angle += BEAM_SPEED * (1.6 if enraged else 1.0) * stat_mult() * delta
+	_beam_timer -= delta * stat_mult()
 	if _beam_timer <= 0.0:
 		_beam_timer = BEAM_TICK
 		var dir := Vector3(sin(_beam_angle), cos(_beam_angle) * 0.6, 1.0)

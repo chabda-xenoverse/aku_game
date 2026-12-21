@@ -145,13 +145,26 @@ Se faire toucher (par une attaque ou un obstacle) fait perdre 1 niveau à chaque
 | **Vitesse** (bleu) | +15 % de vitesse de vol | oui, jusqu'à +4 |
 | **Cadence** (vert) | +25 % de cadence de tir | oui, jusqu'à +4 |
 | **Vie** (rose) | +1 vie (5 maximum, sinon +500 points) | — |
-| **Bouclier** (violet) | **se garde en réserve** ; on l'active avec **E** (clic droit à la souris) : invincible 6 secondes | non : un seul en réserve (un deuxième rapporte 200 points) |
+| **Bouclier** (violet) | **se garde en réserve** ; on l'active avec **E** (clic droit à la souris) : invincible 6 secondes | oui, jusqu'à +4 en réserve (un de plus au-delà rapporte 200 points) |
+| **Fureur** (rouge vif, boss seulement) | ×10 dégâts pendant 10 s | non : ramasser un deuxième relance les 10 s à plein |
 
 Les bonus actifs s'affichent sous les vies, avec leur niveau, et le bouclier en bas à droite (voir « Le HUD »). Un bonus déjà au maximum rapporte des points à la place.
 Plus la sorcière est puissante, plus le boss a de vie (+30 % par niveau de bonus), pour que le combat reste un défi.
 La difficulté grimpe aussi avec la campagne (CONT-03) : à chaque niveau, la vie de tous les ennemis (esprits et boss)
 double par rapport au niveau précédent (`GameConfig.LEVEL_DIFFICULTY_MULT`, voir `level_health_scale`).
 Tous les chiffres sont dans `scripts/config.gd` (chercher « Bonus lâchés par les esprits »).
+
+### Fureur et phase 2 des boss (CONT-05)
+
+Pendant un combat de boss, un bonus **Fureur** (rouge vif, jamais lâché par un simple esprit) tombe à intervalles de
+vie réguliers : au total 3 fois pour le premier boss (Cotonou), puis le double à chaque boss suivant (6, 12, 24,
+48 pour Abomey). Le ramasser multiplie par ×10 les dégâts de tous les sorts (normal et chargé) pendant 10 secondes.
+
+Sous les deux tiers de sa vie, un boss entre pour de bon en **phase 2** : ses cadences d'attaque doublent (tir,
+faisceau d'Ouidah, charge de Parakou, garde d'Abomey) et il tire en plus des **missiles** qui corrigent leur
+trajectoire vers la sorcière (plus lents qu'une boule normale, mais il faut vraiment s'en écarter). Voir
+`scripts/boss.gd` (`stat_mult`, `_enter_phase2`, `_update_fureur_drops`) et les constantes `FUREUR_*`/`PHASE2_*`/
+`MISSILE_*` de `scripts/config.gd`.
 
 ## Pause et options
 

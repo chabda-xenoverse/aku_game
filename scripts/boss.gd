@@ -38,12 +38,22 @@ var _shield_active := false
 var _shield_timer := 4.0
 var _shield_mesh: MeshInstance3D
 
+# FUREUR (CONT-05) : lâchée à intervalles de vie réguliers, le nombre total double à chaque boss suivant.
+var _fureur_count := 0
+var _fureur_spawned := 0
+
+# Phase 2 (CONT-05) : sous les deux tiers de sa vie, pour de bon (jamais de retour en phase 1) : ses cadences
+# doublent (voir stat_mult()) et il tire en plus des missiles qui suivent la sorcière.
+var phase2 := false
+var _missile_timer := 0.0
+
 
 ## `kind` : une clé de GameConfig.BOSS_DATA (nom, vie, score, taille de base).
 func setup(p_game, y: float, kind := "cotonou") -> void:
 	game = p_game
 	kind_id = kind
 	add_to_group("enemies")
+	_fureur_count = GameConfig.FUREUR_BASE_COUNT * int(pow(2, GameConfig.boss_ordinal(kind) - 1))
 	var data: Dictionary = GameConfig.BOSS_DATA.get(kind, GameConfig.BOSS_DATA["cotonou"])
 	var lvl: int = game.level_index
 	# Difficulté croissante (CONT-03) : la vie double à chaque niveau (en plus du bonus lié à la puissance de la
@@ -120,9 +130,41 @@ func _physics_process(delta: float) -> void:
 	for m in _glow:
 		m.set_shader_parameter("glow", 0.22 + _flash * 2.5)
 
-	_fire_timer -= delta
+	_update_fureur_drops()
+	if not phase2 and health < max_health * GameConfig.PHASE2_HEALTH_RATIO:
+		_enter_phase2()
+	if phase2 and absf(position.z - hover_z) < 1.0:
+		_missile_timer -= delta
+		if _missile_timer <= 0.0:
+			_missile_timer = GameConfig.PHASE2_MISSILE_INTERVAL
+			game.enemy_missile(position, game.witch)
+
+	_fire_timer -= delta * stat_mult()
 	if _fire_timer <= 0.0 and absf(position.z - hover_z) < 1.0:
 		_attack(health < max_health / 2)
+
+
+## Lâche un bonus FUREUR à intervalles de vie réguliers (CONT-05) : réparti sur toute la vie du boss pour
+## qu'il en tombe exactement `_fureur_count` au total, quel que soit le rythme des coups reçus.
+func _update_fureur_drops() -> void:
+	var target := _fureur_count - int(ceil(float(health) / float(max_health) * _fureur_count))
+	while _fureur_spawned < target:
+		_fureur_spawned += 1
+		game.drop_bonus("fureur", position)
+
+
+## Au-delà des deux tiers de sa vie perdue, il entre en phase 2 (CONT-05) : ses cadences doublent (voir
+## stat_mult()) et il tire en plus des missiles qui suivent la sorcière.
+func _enter_phase2() -> void:
+	phase2 = true
+	game.hud.toast("Il s'enrage !", Color(1.0, 0.2, 0.1))
+	game.shake(0.3)
+
+
+## ×2 une fois en phase 2 : multiplie la vitesse à laquelle les minuteurs d'attaque de chaque boss s'écoulent
+## (voir boss.gd et les boss_*.gd qui ont leurs propres minuteurs).
+func stat_mult() -> float:
+	return GameConfig.PHASE2_STAT_MULT if phase2 else 1.0
 
 
 ## Esquive (CONT-04) : s'il repère un sort de la sorcière qui va le toucher dans moins de `_dodge_window`

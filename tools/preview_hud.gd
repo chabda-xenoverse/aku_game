@@ -54,7 +54,7 @@ func _force() -> void:
 		"reserve":
 			game.lives = 2
 			witch.charge = 0.55
-			witch.shield_ready = true
+			witch.shield_charges = 1
 			witch.power["force"] = 2
 			witch.power["vitesse"] = 1
 		"actif":
@@ -62,13 +62,14 @@ func _force() -> void:
 			witch.charge = GameConfig.CHARGE_TIME
 			if frames == 4:
 				witch.shield = 4.2      # il se vide ensuite tout seul
-			witch.shield_ready = true
+			witch.shield_charges = 1
 			witch.power["boules"] = 3
 			witch.power["cadence"] = 1
 		"max":
 			game.lives = 5
 			game.score = 123450
 			witch.charge = 0.9
+			witch.shield_charges = GameConfig.MAX_POWER
 			for kind in witch.power:
 				witch.power[kind] = GameConfig.MAX_POWER
 		"boss", "boss_bas":

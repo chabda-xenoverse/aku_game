@@ -123,9 +123,9 @@ func set_power(power: Dictionary) -> void:
 	_bonuses.set_power(power)
 
 
-## Le bouclier : `stored` s'il est en réserve, `time_left` secondes de protection restantes, `key_name` la touche.
-func set_shield(stored: bool, time_left: float, key_name: String) -> void:
-	_shield.set_shield(stored, time_left, key_name)
+## Le bouclier : `charges` en réserve, `time_left` secondes de protection restantes, `key_name` la touche.
+func set_shield(charges: int, time_left: float, key_name: String) -> void:
+	_shield.set_shield(charges, time_left, key_name)
 
 
 ## Les bonus actifs en texte (ancienne interface) : on le garde seulement dans `bonus_summary`,
