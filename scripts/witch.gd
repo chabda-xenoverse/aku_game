@@ -599,6 +599,14 @@ func apply_bonus(kind: String) -> bool:
 	return true
 
 
+## Un coup reçu fait aussi perdre 1 niveau à chaque bonus cumulable encore actif : se faire toucher coûte
+## un peu de puissance, pas seulement une vie.
+func lose_power() -> void:
+	for kind in power:
+		if power[kind] > 0:
+			power[kind] -= 1
+
+
 ## La sorcière peut-elle être touchée maintenant ?
 func is_hittable() -> bool:
 	return controls_enabled and invincible <= 0.0 and shield <= 0.0

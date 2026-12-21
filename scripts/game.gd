@@ -1124,20 +1124,17 @@ func _spell_impact(shot: Shot, enemy: Enemy) -> void:
 
 # --- Bonus ------------------------------------------------------------------------
 
-## Attire les bonus proches de la sorcière et les ramasse quand elle les touche.
-func _update_bonuses(delta: float) -> void:
+## Ramasse un bonus quand la sorcière le touche. Il ne vient jamais vers elle : c'est à elle d'aller le chercher
+## à sa position.
+func _update_bonuses(_delta: float) -> void:
 	if not witch.controls_enabled:
 		return
 	for node in get_tree().get_nodes_in_group("bonuses"):
 		var bonus := node as Bonus
 		if bonus.is_queued_for_deletion():
 			continue
-		var to := _flat(witch.position) - _flat(bonus.position)
-		var dist := to.length()
-		if dist < witch.radius + GameConfig.BONUS_PICKUP_RADIUS:
+		if _flat(witch.position).distance_to(_flat(bonus.position)) < witch.radius + GameConfig.BONUS_PICKUP_RADIUS:
 			_collect(bonus)
-		elif dist < GameConfig.BONUS_MAGNET_RANGE:
-			bonus.position += to.normalized() * GameConfig.BONUS_MAGNET_SPEED * delta
 
 
 func _collect(bonus: Bonus) -> void:
@@ -1189,6 +1186,7 @@ func _hurt_player(cause := "Les esprits ont eu raison de toi…") -> void:
 		return
 	lives -= 1
 	level_hits += 1
+	witch.lose_power()
 	Effects.explosion(world, witch.position, Color(1.0, 0.5, 0.2), 3.0)
 	Sfx.play(world, "hurt")
 	shake(0.55)

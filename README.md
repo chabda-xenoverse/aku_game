@@ -134,8 +134,9 @@ Test automatique : `godot-4 --headless --path . --script res://tests/selftest_ob
 ## Bonus
 
 Les esprits vaincus lâchent parfois un bonus (20 % pour un feu follet, 55 % pour un esprit rouge).
-Il dérive vers la sorcière : vole dedans pour le ramasser (il est attiré quand tu t'en approches).
-Le texte flottant au-dessus dit ce que c'est.
+Il dérive tout droit vers la caméra comme le reste de l'avenue, mais ne vient jamais vers la sorcière : il faut
+voler jusqu'à sa position pour le ramasser. Le texte flottant au-dessus dit ce que c'est.
+Se faire toucher (par une attaque ou un obstacle) fait perdre 1 niveau à chaque bonus cumulable encore actif, en plus d'une vie.
 
 | Bonus | Effet | Cumulable |
 |---|---|---|

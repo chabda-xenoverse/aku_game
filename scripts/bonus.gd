@@ -1,7 +1,7 @@
 class_name Bonus
 extends Node3D
-## Un bonus lâché par un esprit vaincu. Il dérive vers la sorcière (groupe "bonuses") ;
-## game.gd gère le ramassage et l'attraction (aimant).
+## Un bonus lâché par un esprit vaincu (groupe "bonuses") : il dérive tout droit vers la caméra comme le reste
+## de l'avenue, mais ne vient jamais vers la sorcière — c'est à elle d'aller le chercher. game.gd gère le ramassage.
 
 const KINDS := {
 	"force": {"label": "FORCE", "color": Color(1.0, 0.25, 0.2), "weight": 22},
